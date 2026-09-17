@@ -1,0 +1,67 @@
+# Запуск проекта quenching-pinn
+
+PINN-цифровой двойник процесса охлаждения при закалке стали.
+Эталонная модель — FEM (scikit-fem), суррогат — PINN (PyTorch), контур качества —
+контракты (DbC) и статистический мониторинг (Шухарт, CUSUM).
+Все команды ниже актуальны для полной сборки v1.0.0; на ранних этапах
+часть скриптов ещё не существует — используйте ноутбуки по порядку.
+
+## Требования
+- Windows 10/11 (на Linux — те же команды с другой активацией, см. «Примечания»)
+- Python 3.12 (с python.org; галочку «Add python.exe to PATH» НЕ ставить —
+  используется launcher py)
+- Доступ в интернет при первой установке зависимостей
+
+## 1. Получение кода
+git clone <URL_репозитория>
+cd quenching-pinn
+(или распаковать архив в папку и открыть терминал в ней)
+
+## 2. Создание окружения (один раз)
+PowerShell/CMD в корне проекта:
+scripts/bootstrap.bat
+Скрипт создаст .venv (через py -3.12), установит зависимости из requirements.txt
+(версии закреплены) и пакет qpinn в editable-режиме.
+
+Активация окружения при последующих запусках:
+.venv\Scripts\activate
+
+## 3. Проверка работоспособности
+python -m pytest                                    # тесты
+python -m qpinn.registry list --scenario oil20      # просмотр каталога (после M1–M3)
+python scripts/generate_data.py --help              # справка по генерации (после M3)
+python scripts/train_all.py --help                  # справка по обучению (после M5)
+
+## 4. Полный цикл (минимальный путь)
+python scripts/generate_data.py --all               # 220 прогонов, ~3 часа (ночной запуск)
+python scripts/train_all.py --all                   # чекпоинты PINN
+jupyter lab
+- notebooks/03b_dataset_browser.ipynb → Run All — формулы, каталог, просмотр данных.
+- notebooks/08_dashboard.ipynb → Run All — интерактивный дашборд.
+- Остальные ноутбуки 00..09 выполняются по порядку и содержат объяснения.
+
+## 5. Инверсная задача (идентификация HTC, опционально)
+python scripts/train_inverse.py --all               # ночной запуск
+Разбор — в notebooks/05_pinn_inverse.ipynb.
+
+## 6. Эксперименты с отказами датчиков (SPC)
+python scripts/fault_experiments.py                 # отчёты и графики в results/
+Разбор — в notebooks/07_spc_monitoring.ipynb.
+
+## 7. Хранилище временных рядов (демо)
+python scripts/storage_demo.py                      # DuckDB + Parquet, примеры запросов
+
+## 8. GPU (опционально)
+CPU-версия torch достаточна для всех этапов. Если на машине есть NVIDIA GPU:
+pip install torch --index-url https://download.pytorch.org/whl/cu121
+Код сам определяет устройство (CUDA/CPU).
+
+## Примечания
+- Несколько версий Python не мешают друг другу: версия выбирается командой py -3.12
+  (список установленных: py -0). Окружение проекта активируется из .venv.
+- Данные (data/processed ≤ 1 ГБ) и чекпоинты (checkpoints/) в git не хранятся —
+  регенерируются скриптами; в репозитории лежит только пример (data/sample).
+- Ядро Jupyter: выбрать qpinn (создаётся автоматически из venv).
+- Linux/macOS: python3.12 -m venv .venv && source .venv/bin/activate &&
+  pip install -r requirements.txt && pip install -e .
+- CLI-аргументы скриптов могут меняться — актуальная справка: <скрипт> --help.

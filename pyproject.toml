@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qpinn"
+version = "0.1.0"
+description = "PINN-цифровой двойник процесса охлаждения при закалке стали"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+# Зависимости и их точные версии фиксируются в requirements.txt
+# (в т.ч. torch CPU-сборка через --extra-index-url https://download.pytorch.org/whl/cpu).
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["qpinn*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
