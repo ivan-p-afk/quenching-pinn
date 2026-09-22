@@ -1,0 +1,24 @@
+# Заготовка плана эксперимента (DOE) для этапа M3.
+# Политика данных: 11 сценариев × 20 прогонов, латинский гиперкуб, фиксированный seed.
+design:
+  method: latin_hypercube
+  n_scenarios: 11
+  n_runs_per_scenario: 20
+  seed: 42
+
+# Варьируемые факторы (в пределах сценария) и их диапазоны.
+factors:
+  T0_C:          {min: 860.0, max: 940.0}   # температура нагрева, °C
+  diameter_m:    {min: 0.008, max: 0.012}   # диаметр прутка, м
+  bath_C_offset: {min: -5.0, max: 5.0}      # отклонение T ванны, °C
+  htc_scale:     {min: 0.85, max: 1.15}     # масштаб HTC (калибровка), безразмерный
+
+# Частоты регистрации (политика проекта).
+sampling:
+  sensors_hz_all_runs: 10.0
+  fields_hz_all_runs: 1.0
+  fields_hz_nominal_only: 10.0
+
+# Ограничение объёма обработанных данных.
+storage:
+  max_processed_gb: 1.0

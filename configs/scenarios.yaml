@@ -1,0 +1,28 @@
+# Сценарии охлаждения прутка стали 45 Ø10 мм от 900 °C.
+# 9 базовых (3 среды × T ванны 20/40/60 °C) + 2 номинальных (поля 10 Гц) = 11.
+# Температуры ввода — в °C (переводятся в К при загрузке).
+defaults:
+  grade: "45"
+  diameter_m: 0.010
+  length_m: 0.100
+  T0_C: 900.0
+  sensor_hz: 10.0
+  field_hz: 1.0
+  sensors:
+    - {name: "T_center",  r_m: 0.0,    z_m: 0.050}
+    - {name: "T_mid",     r_m: 0.0025, z_m: 0.050}
+    - {name: "T_surface", r_m: 0.005,  z_m: 0.050}
+
+scenarios:
+  - {name: water_20,   medium: water,   bath_C: 20.0}
+  - {name: water_40,   medium: water,   bath_C: 40.0}
+  - {name: water_60,   medium: water,   bath_C: 60.0}
+  - {name: oil_20,     medium: oil_i20, bath_C: 20.0}
+  - {name: oil_40,     medium: oil_i20, bath_C: 40.0}
+  - {name: oil_60,     medium: oil_i20, bath_C: 60.0}
+  - {name: polymer_20, medium: polymer, bath_C: 20.0}
+  - {name: polymer_40, medium: polymer, bath_C: 40.0}
+  - {name: polymer_60, medium: polymer, bath_C: 60.0}
+  # Номинальные сценарии с полями 10 Гц (политика: поля 10 Гц — только номинальные).
+  - {name: water_40_nominal, medium: water,   bath_C: 40.0, nominal: true, field_hz: 10.0}
+  - {name: oil_40_nominal,   medium: oil_i20, bath_C: 40.0, nominal: true, field_hz: 10.0}

@@ -21,10 +21,21 @@ cd quenching-pinn
 PowerShell/CMD в корне проекта:
 scripts/bootstrap.bat
 Скрипт создаст .venv (через py -3.12), установит зависимости из requirements.txt
-(версии закреплены) и пакет qpinn в editable-режиме.
+(версии закреплены), пакет qpinn в editable-режиме и зарегистрирует ядро Jupyter
+`qpinn` (Python 3.12). Перерегистрировать ядро без переустановки:
+`scripts\install_kernel.bat`
 
 Активация окружения при последующих запусках:
 .venv\Scripts\activate
+
+### Запуск ноутбуков
+jupyter lab
+# или: jupyter notebook
+Открыв ноутбук, выберите ядро «Python 3.12 (qpinn)»:
+- Jupyter: Kernel → Change Kernel → Python 3.12 (qpinn);
+- VS Code: вверху ноутбука имя ядра → Python 3.12 (qpinn), либо
+  Ctrl+Shift+P → Python: Select Interpreter → .venv (Python 3.12.10).
+Затем Kernel → Restart Kernel → Run All.
 
 ## 3. Проверка работоспособности
 python -m pytest                                    # тесты
@@ -61,7 +72,8 @@ pip install torch --index-url https://download.pytorch.org/whl/cu121
   (список установленных: py -0). Окружение проекта активируется из .venv.
 - Данные (data/processed ≤ 1 ГБ) и чекпоинты (checkpoints/) в git не хранятся —
   регенерируются скриптами; в репозитории лежит только пример (data/sample).
-- Ядро Jupyter: выбрать qpinn (создаётся автоматически из venv).
+- Ядро Jupyter: выбирайте «Python 3.12 (qpinn)» — регистрируется автоматически
+  при scripts/bootstrap.bat (или scripts\install_kernel.bat).
 - Linux/macOS: python3.12 -m venv .venv && source .venv/bin/activate &&
   pip install -r requirements.txt && pip install -e .
 - CLI-аргументы скриптов могут меняться — актуальная справка: <скрипт> --help.

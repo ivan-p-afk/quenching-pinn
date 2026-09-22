@@ -1,0 +1,26 @@
+# Кривые теплоотдачи (HTC) по режимам кипения.
+# Перегрев ΔT = T_поверхности − T_ванны (К); h — Вт/(м²·К).
+# Каждый режим параметризован; параметры режимов — калибруемые (calibratable).
+# Сшивка режимов гладкая (сигмоид + гауссов пик), без разрывов производной.
+media:
+  water:
+    label: "Вода"
+    calibratable: true
+    film:        {h: 220.0}                              # плёночный: плато при больших ΔT
+    transition:  {dT_mid: 300.0, width: 90.0}            # переходный: сигмоид конвекция↔плёнка
+    nucleate:    {h_peak: 6500.0, dT_peak: 170.0, width: 55.0}  # пузырьковый: гауссов пик
+    convection:  {coef: 45.0, eps: 1.0}                  # конвективный: h = coef·ΔT^0.25
+  oil_i20:
+    label: "Масло И-20"
+    calibratable: true
+    film:        {h: 180.0}
+    transition:  {dT_mid: 380.0, width: 110.0}
+    nucleate:    {h_peak: 1000.0, dT_peak: 430.0, width: 120.0}
+    convection:  {coef: 30.0, eps: 1.0}
+  polymer:
+    label: "Полимерный раствор"
+    calibratable: true
+    film:        {h: 200.0}
+    transition:  {dT_mid: 520.0, width: 140.0}
+    nucleate:    {h_peak: 2500.0, dT_peak: 600.0, width: 150.0}
+    convection:  {coef: 35.0, eps: 1.0}
