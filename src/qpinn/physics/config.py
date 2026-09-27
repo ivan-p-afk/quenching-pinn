@@ -67,7 +67,7 @@ class MaterialProperties:
     b_km: float
     latent_pearlite: float
     latent_martensite: float
-    jmak: dict[str, float]
+    ttt: dict[str, float]
 
 
 @dataclass(frozen=True)
@@ -162,7 +162,15 @@ def load_material(relative_path: str = "configs/steel45.yaml") -> MaterialProper
         b_km=float(kin["b_KM_per_K"]),
         latent_pearlite=float(kin["latent_pearlite_J_kg"]),
         latent_martensite=float(kin["latent_martensite_J_kg"]),
-        jmak={k: float(v) for k, v in kin["jmak"].items()},
+        ttt={
+            "Ae1": celsius_to_kelvin(kin["ttt"]["Ae1_C"]),
+            "T_nose": celsius_to_kelvin(kin["ttt"]["T_nose_C"]),
+            "tau_s_min": float(kin["ttt"]["tau_s_min_s"]),
+            "tau_f_min": float(kin["ttt"]["tau_f_min_s"]),
+            "width_s": float(kin["ttt"]["width_s_K"]),
+            "width_f": float(kin["ttt"]["width_f_K"]),
+            "n": float(kin["ttt"]["n"]),
+        },
     )
 
 

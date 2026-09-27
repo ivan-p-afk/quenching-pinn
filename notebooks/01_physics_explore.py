@@ -36,14 +36,14 @@ fig.tight_layout()
 plt.show()
 
 # %% [markdown]
-# ## 2. Кинетика фазовых превращений
-# Диффузионное превращение (JMAK + аддитивность Шейля) и мартенсит
-# (Koistinen–Marburger). Охлаждение от 900 до 20 °C за 60 с.
+# ## 2. Кинетика фазовых превращений (TTT/CCT + мартенсит)
+# Перлит — по C-кривой TTT с инкубацией; мартенсит (Koistinen–Marburger) ниже Ms.
+# Быстрая закалка (вода): 900 → 20 °C за ~10 с → преимущественно мартенсит.
 
 # %%
 material = load_material()
-t = np.linspace(0.0, 60.0, 400)
-tK = np.linspace(1173.15, 293.15, 400)
+t = np.linspace(0.0, 10.0, 600)
+tK = np.linspace(1173.15, 293.15, 600)
 frac = kinetics.phase_fractions(t, tK, material)
 
 plt.figure(figsize=(8, 4.5))

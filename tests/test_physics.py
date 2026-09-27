@@ -128,3 +128,12 @@ def test_formulas_registry_complete() -> None:
         assert hasattr(fn, "latex")
         assert isinstance(fn.latex, str) and len(fn.latex) > 5
         assert fn() == fn.latex
+
+
+def test_ttt_fast_cooling_suppresses_pearlite() -> None:
+    """Быстрое охлаждение (вода) не набирает инкубацию -> перлита почти нет."""
+    mat = load_material()
+    t = np.linspace(0.0, 10.0, 500)  # 10 с, ~88 °C/с
+    T = np.linspace(900.0 + 273.15, 20.0 + 273.15, 500)
+    f = kinetics.diffusional_fraction(t, T, mat)
+    assert f[-1] < 0.1
