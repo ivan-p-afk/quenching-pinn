@@ -39,12 +39,14 @@ jupyter lab
 
 ## 3. Проверка работоспособности
 python -m pytest                                    # тесты
-python -m qpinn.registry list --scenario oil20      # просмотр каталога (после M1–M3)
+python -m qpinn.registry list --scenario oil_20     # каталог прогонов (после M3)
+python -m qpinn.registry list --run water_20_run00  # один прогон
 python scripts/generate_data.py --help              # справка по генерации (после M3)
 python scripts/train_all.py --help                  # справка по обучению (после M5)
 
 ## 4. Полный цикл (минимальный путь)
-python scripts/generate_data.py --all               # 220 прогонов, ~3 часа (ночной запуск)
+python scripts/generate_data.py --all               # 220 прогонов, ~0.5 ГБ (ночной запуск)
+python -m qpinn.registry list                       # проверка каталога (220 записей)
 python scripts/train_all.py --all                   # чекпоинты PINN
 jupyter lab
 - notebooks/03b_dataset_browser.ipynb → Run All — формулы, каталог, просмотр данных.

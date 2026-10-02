@@ -85,6 +85,6 @@ def test_run_60s_under_one_minute() -> None:
 def test_water_quench_martensite() -> None:
     """Водяная закалка стали 45 -> преимущественно мартенсит, а не перлит."""
     solver = FEMSolver(nr=8, nz=20)
-    res = solver.solve(t_end=90.0, field_hz=20.0)
+    res = solver.solve(t_end=90.0, field_hz=2.0)
     assert float(res.martensite[-1].mean()) > 0.5
     assert float(res.pearlite[-1].mean()) < 0.2

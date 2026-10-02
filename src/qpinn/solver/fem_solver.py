@@ -54,7 +54,8 @@ class FEMSolver:
                  medium: str = "water",
                  adiabatic_ends: bool = True, with_phase: bool = True,
                  dt0: float = 0.05, dt_min: float = 1e-3, dt_max: float = 2.0,
-                 dT_target: float = 20.0, picard_tol: float = 0.05, picard_max: int = 4) -> None:
+                 dT_target: float = 20.0, picard_tol: float = 0.05, picard_max: int = 4,
+                 initial_T=None, initial_f_p=None, initial_f_m=None, initial_S=None) -> None:
         self.R, self.L, self.T_bath = R, L, T_bath
         self.material = material or load_material()
         self.medium = medium
@@ -64,10 +65,10 @@ class FEMSolver:
         self.basis = Basis(self.mesh, ElementTriP1())
         self.N = self.basis.N
         self.facet_basis = FacetBasis(self.mesh, ElementTriP1(), facets=self._boundary_facets())
-        self.T = np.full(self.N, T0)
-        self.f_p = np.zeros(self.N)
-        self.f_m = np.zeros(self.N)
-        self.S = np.zeros(self.N)
+        self.T = np.full(self.N, T0) if initial_T is None else np.array(initial_T, dtype=float)
+        self.f_p = np.zeros(self.N) if initial_f_p is None else np.array(initial_f_p, dtype=float)
+        self.f_m = np.zeros(self.N) if initial_f_m is None else np.array(initial_f_m, dtype=float)
+        self.S = np.zeros(self.N) if initial_S is None else np.array(initial_S, dtype=float)
         self.dt0, self.dt_min, self.dt_max = dt0, dt_min, dt_max
         self.dT_target, self.picard_tol, self.picard_max = dT_target, picard_tol, picard_max
 
@@ -216,9 +217,10 @@ class FEMSolver:
                 next_field += 1.0 / field_hz
 
         t, dt = 0.0, self.dt0
+        dt_cap = 1.0 / field_hz
         record_field(0.0)
         while t < t_end - 1e-12:
-            dt = min(dt, t_end - t)
+            dt = min(dt, t_end - t, dt_cap)
             T_old = self.T
             T_new, f_p_new, f_m_new, S_new, _ok = self._solve_step(dt)
             self._energy_out += 0.5 * (self._boundary_heat(T_old) + self._boundary_heat(T_new)) * dt
@@ -229,7 +231,7 @@ class FEMSolver:
             step_sensors.append(probe(self.T))
             dmax = float(np.max(np.abs(T_new - T_old)))
             dt = float(np.clip(dt * self.dT_target / max(dmax, 1e-6), 0.5 * dt, 2.0 * dt))
-            dt = float(np.clip(dt, self.dt_min, self.dt_max))
+            dt = float(np.clip(dt, self.dt_min, min(self.dt_max, dt_cap)))
         step_ts = np.asarray(step_ts)
         step_sensors = np.asarray(step_sensors).reshape(len(step_ts), n_sensors)
         tgrid = np.arange(0.0, t_end + 1e-9, 1.0 / sensor_hz)

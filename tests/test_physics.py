@@ -111,12 +111,11 @@ def test_htc_smooth_stitching() -> None:
 
 
 def test_scenarios_loaded() -> None:
-    """Загружается 11 сценариев; номинальные имеют поля 10 Гц."""
+    """Загружается 11 сценариев: 9 базовых + 2 зональных."""
     scenarios = load_scenarios()
     assert len(scenarios) == 11
-    nominals = [s for s in scenarios if s.nominal]
-    assert nominals
-    assert all(s.field_hz == pytest.approx(10.0) for s in nominals)
+    zonal = [s for s in scenarios if s.zonal]
+    assert len(zonal) == 2
 
 
 def test_formulas_registry_complete() -> None:

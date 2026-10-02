@@ -1,0 +1,3 @@
+run_id,scenario,medium,zonal,bath_C,T0_C,transfer_s,htc_scale,noise_sigma_C,nominal,seed,sensor_path,field_path,checksum,git_hash,generated_at
+oil_20_run00,oil_20,oil_i20,False,20.0,900.0,2.0,1.0,1.0,True,42,sensors/oil_20_run00.parquet,fields/oil_20_run00.zarr,6d373ff5547307edbe1d3768b83408bce71593b664aaf90d5ad10304549beaff,ccdaa8e-dirty,2026-12-07T19:17:34.344201+00:00
+water_20_run00,water_20,water,False,20.0,900.0,2.0,1.0,1.0,True,3042,sensors/water_20_run00.parquet,fields/water_20_run00.zarr,df1b4f7d636b2dcc6410d5cb95c082e8f1da091c8e261dce7089a0dcda1855b4,ccdaa8e-dirty,2026-12-07T19:17:36.904912+00:00

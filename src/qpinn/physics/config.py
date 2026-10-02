@@ -139,6 +139,7 @@ class Scenario:
     sensor_hz: float = 10.0
     field_hz: float = 1.0
     nominal: bool = False
+    zonal: bool = False
 
 
 def load_material(relative_path: str = "configs/steel45.yaml") -> MaterialProperties:
@@ -217,12 +218,13 @@ def load_scenarios(relative_path: str = "configs/scenarios.yaml") -> list[Scenar
                 diameter_m=float(d["diameter_m"]),
                 length_m=float(d["length_m"]),
                 T0=celsius_to_kelvin(d["T0_C"]),
-                medium=str(sc["medium"]),
+                medium=str(sc.get("medium", "zonal")),
                 bath=celsius_to_kelvin(sc["bath_C"]),
                 sensors=sensors,
                 sensor_hz=float(d.get("sensor_hz", 10.0)),
                 field_hz=float(sc.get("field_hz", d.get("field_hz", 1.0))),
                 nominal=bool(sc.get("nominal", False)),
+                zonal=bool(sc.get("zonal", False)),
             )
         )
     return result
