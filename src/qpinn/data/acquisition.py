@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..contracts.checks import check_sensor_signal
+
 
 def simulate_acquisition(
     times: np.ndarray,
@@ -53,4 +55,5 @@ def simulate_acquisition(
         nan = np.isnan(col)
         if nan.any() and (~nan).any():
             col[nan] = np.interp(times[nan], times[~nan], col[~nan])
+    check_sensor_signal(times, measured, gap_mask, values, sigma_C)
     return measured, gap_mask

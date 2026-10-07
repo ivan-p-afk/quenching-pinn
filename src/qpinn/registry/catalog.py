@@ -12,6 +12,7 @@ from pathlib import Path
 import pandas as pd
 
 from ..physics.config import project_root
+from ..contracts.checks import check_unique_run_ids
 
 
 def resolve_data_dir(data_dir_: str | Path | None = None) -> Path:
@@ -35,6 +36,7 @@ def load_manifest(data_dir_: str | Path | None = None) -> pd.DataFrame:
 
 def save_manifest(df: pd.DataFrame, data_dir_: str | Path | None = None) -> None:
     """Сохранить манифест в parquet и csv (для просмотра)."""
+    check_unique_run_ids(df)
     p = manifest_path(data_dir_)
     p.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(p, index=False)

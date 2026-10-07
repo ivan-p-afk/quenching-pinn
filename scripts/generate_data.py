@@ -22,6 +22,7 @@ from qpinn.data.doe import build_design
 from qpinn.data.generator import generate_run
 from qpinn.physics.config import load_material, project_root
 from qpinn.registry.catalog import load_manifest, save_manifest
+from qpinn.contracts.checks import check_checksums, check_files_exist, check_storage_budget
 
 
 def main() -> None:
@@ -68,6 +69,9 @@ def main() -> None:
     else:
         combined = pd.concat([manifest[~manifest["run_id"].isin(new_df["run_id"])], new_df], ignore_index=True)
     save_manifest(combined, str(out))
+    check_files_exist(combined, out)
+    check_checksums(combined, out)
+    check_storage_budget(out)
     print(f"готово: {len(records)} прогонов; манифест: {out / 'runs.parquet'}")
 
 

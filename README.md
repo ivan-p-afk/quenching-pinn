@@ -41,3 +41,27 @@ PINN-цифровой двойник процесса охлаждения пр�
 6. **M6** — инверсная задача (идентификация HTC).
 7. **M7** — SPC-мониторинг (`monitoring`), эксперименты с отказами датчиков.
 8. **M8–M9** — дашборд, интеграция, документация.
+
+
+## Контракты (Design by Contract)
+
+Контракты применяются **в рантайме** и при нарушении блокируют расчёт с диагнозом
+`[код] (модуль): причина`. Проверки — в `src/qpinn/contracts/` (подключены в
+`acquisition`, `generator`, `catalog`, `generate_data`).
+
+```python
+import numpy as np
+from qpinn.contracts import ContractViolation, check_temperature_range, check_phase_fractions
+
+# «сломанный» датчик: 1500 °C вне допустимого диапазона [20; 1000] °C
+try:
+    check_temperature_range(np.array([900.0, 1500.0]))
+except ContractViolation as e:
+    print(e)   # [TEMP_RANGE] (acquisition): температура 900.0..1500.0 °C выходит за [20, 1000] °C
+
+# «битый» прогон: доли фаз не суммируются в 1
+try:
+    check_phase_fractions(np.array([0.5]), np.array([0.5]), np.array([0.5]))
+except ContractViolation as e:
+    print(e)   # [PHASE_SUM] (solver): Σf ≠ 1 ...
+```

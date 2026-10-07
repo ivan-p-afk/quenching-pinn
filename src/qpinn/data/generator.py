@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,6 +20,9 @@ from ..solver.fem_solver import FEMSolver
 from .acquisition import simulate_acquisition
 from .doe import RunSpec
 from .storage import write_fields_zarr, write_sensors_parquet
+from ..contracts.checks import (
+    check_energy_balance, check_maximum_principle, check_phase_fractions, compute_checksum,
+)
 
 _R = 5e-3
 _L = 100e-3
@@ -51,16 +53,6 @@ def _htc_callable(run: RunSpec):
     return lambda z, Ts, Tb: s * np.asarray(base(z, Ts, Tb), dtype=float)
 
 
-def _checksum(sensor_path: Path, fields: dict[str, np.ndarray]) -> str:
-    """sha256 по данным (parquet датчиков + массивы полей) — детерминированно."""
-    h = hashlib.sha256()
-    h.update(sensor_path.read_bytes())
-    for name in sorted(fields):
-        h.update(name.encode())
-        h.update(np.asarray(fields[name], dtype="float32").tobytes())
-    return h.hexdigest()
-
-
 def generate_run(run: RunSpec, doe: dict, data_dir: str | Path, material=None, field_hz_override: float | None = None) -> dict:
     """Выполнить один прогон и записать файлы. Вернуть запись каталога (dict)."""
     design = doe["design"]
@@ -87,7 +79,11 @@ def generate_run(run: RunSpec, doe: dict, data_dir: str | Path, material=None, f
     q = FEMSolver(R=_R, L=_L, nr=nr, nz=nz, T0=T0_K, T_bath=bath_K, material=mat,
                   htc=_htc_callable(run), adiabatic_ends=True,
                   initial_T=tr.T, initial_f_p=tr.f_p, initial_f_m=tr.f_m, initial_S=tr.S)
+    E0 = q.conserved_energy()
     res = q.solve(t_end=duration, field_hz=field_hz, sensor_points=sensor_points, sensor_hz=10.0)
+    check_energy_balance(res.energy_out, E0, q.conserved_energy())
+    check_maximum_principle(res.T, T_min=bath_K, T_max=T0_K)
+    check_phase_fractions(res.pearlite, res.martensite, res.austenite)
 
     # имитатор АСУТП
     measured, _gap = simulate_acquisition(res.sensor_times, res.sensor_T - 273.15, run.noise_sigma_C, run.seed)
@@ -111,7 +107,7 @@ def generate_run(run: RunSpec, doe: dict, data_dir: str | Path, material=None, f
         "noise_sigma_C": run.noise_sigma_C, "nominal": run.nominal, "seed": run.seed,
         "sensor_path": str(sensor_path.relative_to(data_dir)).replace("\\", "/"),
         "field_path": str(field_path.relative_to(data_dir)).replace("\\", "/"),
-        "checksum": _checksum(sensor_path, fields),
+        "checksum": compute_checksum(sensor_path, fields),
         "git_hash": git_hash(),
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }

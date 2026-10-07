@@ -42,7 +42,8 @@ def test_run_id_format() -> None:
 def test_acquisition_no_long_gaps() -> None:
     """Пропуски не длиннее 2 подряд; NaN нет после интерполяции."""
     t = np.linspace(0.0, 60.0, 601)
-    vals = np.vstack([900.0 - 10.0 * t, 900.0 - 5.0 * t])
+    vals = np.vstack([900.0 - 100.0 * t / np.sqrt(1.0 + (t / 5.0) ** 2),
+                      900.0 - 80.0 * t / np.sqrt(1.0 + (t / 6.0) ** 2)])
     measured, gap = simulate_acquisition(t, vals, sigma_C=1.0, seed=1)
     assert measured.shape == vals.shape
     assert not np.isnan(measured).any()
@@ -82,7 +83,7 @@ def test_generate_run_deterministic(tmp_path) -> None:
 
     runs, doe = build_design(seed=7)
     doe2 = copy.deepcopy(doe)
-    doe2["design"]["duration_s"] = 3.0
+    doe2["design"]["duration_s"] = 60.0
     doe2["design"]["mesh"] = {"nr": 6, "nz": 12}
     mat = load_material()
     r = runs[1]
