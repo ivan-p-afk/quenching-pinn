@@ -1,0 +1,28 @@
+# Гиперпараметры PINN (M4).
+network:
+  hidden: 64
+  layers: 6
+
+losses:
+  # базовые веса: данные и НУ/ГУ строже физики (PDE уходит в ~0 быстрее всего)
+  base_weights: {pde: 1.0, ic: 10.0, bc: 10.0, data: 100.0}
+  adaptive: true           # балансировка по нормам градиентов (GradNorm-lite)
+  balance_every: 100
+
+sampling:
+  pde: 2000                # точек коллокации (r, t)
+  ic: 128
+  bc: 128
+  method: random           # random | sobol
+  resample_every: 200
+
+training:
+  epochs: 100              # отладочный режим; полный — через CLI --epochs
+  lr: 1.0e-3
+  lr_final: 1.0e-4
+  lbfgs_iters: 50          # доводка L-BFGS после Adam
+  checkpoint_every: 50
+  seed: 0
+
+data:
+  scenario: oil_20         # обучение на run00 сценария
