@@ -1,0 +1,37 @@
+# Гиперпараметры обратной задачи (идентификация HTC, M5).
+trainable:            # обучаемые параметры кривой кипения (3-5)
+  - film.h
+  - nucleate.h_peak
+  - nucleate.dT_peak
+  - convection.coef
+  - transition.dT_mid
+
+network:
+  hidden: 64
+  layers: 6
+
+losses:
+  base_weights: {pde: 1.0, ic: 10.0, bc: 10.0, data: 100.0}
+  adaptive: true
+  balance_every: 100
+
+sampling:
+  pde: 2000
+  ic: 128
+  bc: 128
+  resample_every: 200
+  time_power: 1.0          # базовое сгущение по времени (равномерное)
+  time_power_by_medium:    # быстрый фронт воды -> сгущение к раннему времени
+    water: 2.0
+
+training:
+  epochs: 3000            # жёсткая вода требует больше эпох; нефть сходится быстрее
+  lr: 3.0e-3
+  lr_final: 3.0e-4
+  lbfgs_iters: 150
+  seed: 0
+
+runs:                     # --all: сколько прогонов на сценарий
+  default: 5
+  water_20: 20
+  oil_20: 20

@@ -64,15 +64,22 @@ def ic_loss(model, r_ic, cfg):
     return (((T - cfg["T0"]) / (cfg["T0"] - cfg["bath"])) ** 2).mean()
 
 
-def bc_loss(model, t_bc, data, prop, cfg):
-    """ГУ 3-го рода на r=R: λ·T_r + h(T_s)·(T_s − T_bath) = 0."""
+def bc_loss(model, t_bc, data, prop, cfg, h_fn=None, bc_scale=None):
+    """ГУ 3-го рода на r=R: λ·T_r + h(T_s)·(T_s − T_bath) = 0.
+
+    ``h_fn`` — callable T_s -> h (по умолчанию кривая из ``data["htc"]``); для
+    обратной задачи сюда подставляется обучаемая кривая. ``bc_scale`` — нормировка
+    невязки (по умолчанию по номинальному пику h).
+    """
     r = torch.full_like(t_bc, cfg["R"]).requires_grad_(True)
     T = predict_T(model, r, t_bc, cfg)
     T_r = _grad(T, r)
     lam, _ = pde_linear(T, prop["lam_x"], prop["lam_y"])
-    h = _htc_torch(T, cfg["bath"], data["htc"]) * data.get("htc_scale", 1.0)
+    if h_fn is None:
+        h_fn = lambda Ts: _htc_torch(Ts, cfg["bath"], data["htc"]) * data.get("htc_scale", 1.0)
+    h = h_fn(T)
     res = lam * T_r + h * (T - cfg["bath"])
-    scale = data["htc"].nucleate.h_peak * (cfg["T0"] - cfg["bath"])
+    scale = bc_scale if bc_scale is not None else data["htc"].nucleate.h_peak * (cfg["T0"] - cfg["bath"])
     return ((res / scale) ** 2).mean()
 
 
@@ -101,11 +108,17 @@ class LossBundle:
         """Взвешенная сумма и текущие веса."""
         return sum(self.weights[k] * losses[k] for k in losses), dict(self.weights)
 
-    def balance(self, model, losses: dict) -> None:
-        """Обновить веса по нормам градиентов (GradNorm-lite)."""
+    def balance(self, model_or_params, losses: dict) -> None:
+        """Обновить веса по нормам градиентов (GradNorm-lite).
+
+        ``model_or_params`` — nn.Module или список тензоров (для совместной
+        балансировки прямой сети и обучаемых параметров HTC).
+        """
         if not self.adaptive:
             return
-        params = [p for p in model.parameters() if p.requires_grad]
+        params = (list(model_or_params.parameters()) if hasattr(model_or_params, "parameters")
+                  else list(model_or_params))
+        params = [p for p in params if p.requires_grad]
         norms = {}
         for k, loss in losses.items():
             g = torch.autograd.grad(loss, params, retain_graph=True, allow_unused=True)

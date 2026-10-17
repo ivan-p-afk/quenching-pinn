@@ -25,8 +25,10 @@ def _prop_tensors(material, device) -> dict:
 
 
 def _sample_pde(scfg, R, t_end, device, rng):
+    """Коллокация (r,t); ``time_power>1`` сгущает точки к раннему времени (быстрый фронт)."""
+    p = float(scfg.get("time_power", 1.0))
     u = lambda lo, hi, n: torch.tensor(rng.uniform(lo, hi, n), dtype=torch.float64, device=device)
-    return u(1e-4 * R, R, scfg["pde"]), u(0.0, t_end, scfg["pde"])
+    return u(1e-4 * R, R, scfg["pde"]), t_end * u(0.0, 1.0, scfg["pde"]) ** p
 
 
 def _sample_ic(scfg, R, device, rng):
@@ -34,7 +36,10 @@ def _sample_ic(scfg, R, device, rng):
 
 
 def _sample_bc(scfg, t_end, device, rng):
-    return torch.tensor(rng.uniform(0.0, t_end, scfg["bc"]), dtype=torch.float64, device=device)
+    """ГУ-точки по времени; ``time_power>1`` сгущает к раннему времени."""
+    p = float(scfg.get("time_power", 1.0))
+    u = torch.tensor(rng.uniform(0.0, 1.0, scfg["bc"]), dtype=torch.float64, device=device)
+    return t_end * u ** p
 
 
 def _data_points(data, device):
@@ -90,7 +95,7 @@ def train(scenario: str = "oil_20", epochs=None, lr=None, data_dir=None, device=
     resample_every = max(1, int(scfg["resample_every"]))
     ckpt_every = max(1, int(tcfg["checkpoint_every"]))
 
-    model = PINN(ncfg["hidden"], ncfg["layers"]).double().to(device)
+    model = PINN(ncfg["hidden"], ncfg["layers"], int(ncfg.get("in_features", 2))).double().to(device)
     opt = torch.optim.Adam(model.parameters(), lr=lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, epochs), eta_min=lr_final)
     bundle = L.LossBundle(lcfg["base_weights"], lcfg.get("adaptive", True))
@@ -153,7 +158,7 @@ def load_model(scenario: str = "oil_20", checkpoint_dir=None, device=None):
     ck = Path(checkpoint_dir or (project_root() / "checkpoints")) / f"pinn_{scenario}.pt"
     blob = torch.load(ck, map_location=device, weights_only=False)
     ncfg = blob["config"]["network"]
-    model = PINN(ncfg["hidden"], ncfg["layers"]).double().to(device)
+    model = PINN(ncfg["hidden"], ncfg["layers"], int(ncfg.get("in_features", 2))).double().to(device)
     model.load_state_dict(blob["model"])
     model.eval()
     return model, blob["cfg"]

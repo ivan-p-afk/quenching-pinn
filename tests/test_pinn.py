@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -20,7 +21,7 @@ from qpinn.pinn.losses import (
     predict_T,
 )
 from qpinn.pinn.model import PINN
-from qpinn.pinn.train import train
+from qpinn.pinn.train import load_model, train
 
 DATA = "data/sample"
 
@@ -149,3 +150,36 @@ def test_evaluate_smoke(trained) -> None:
     assert summ["n"] >= 1
     assert np.isfinite(summ["mean_C"])
     assert (df["MAE_C"] >= 0).all()
+
+
+def test_model_2d_forward() -> None:
+    """Задел под 2D: сеть с in_features=3 принимает (r, z, t)."""
+    m = PINN(hidden=8, layers=2, in_features=3).double()
+    coords = [torch.rand(5, dtype=torch.float64) for _ in range(3)]
+    assert m(*coords).shape == (5,)
+
+
+def test_load_model_roundtrip(trained) -> None:
+    """Сохранение/загрузка чекпоинта: предсказания совпадают (in_features сохраняется)."""
+    m, scfg, _h, info = trained
+    ck_dir = str(Path(info["checkpoint"]).parent)
+    m2, cfg2 = load_model("oil_20", ck_dir, "cpu")
+    r = np.linspace(0.0, scfg["R"], 10)
+    t = np.linspace(0.0, scfg["t_end"], 10)
+    assert np.allclose(predict_numpy(m, r, t, scfg, "cpu"), predict_numpy(m2, r, t, cfg2, "cpu"))
+
+
+def test_zonal_and_dim2_guard() -> None:
+    """Зональные при dim=1 -> ValueError; dim=2 (M5) -> NotImplementedError."""
+    import os
+
+    from qpinn.registry.catalog import get_run
+
+    if not os.path.exists("data/processed/runs.parquet"):
+        pytest.skip("нет data/processed")
+    if get_run("zonal_water_40_run00", "data/processed") is None:
+        pytest.skip("нет зонального прогона")
+    with pytest.raises(ValueError):
+        load_training_data("zonal_water_40", "data/processed", dim=1)
+    with pytest.raises(NotImplementedError):
+        load_training_data("oil_20", "data/processed", dim=2)

@@ -47,7 +47,7 @@ python scripts/train_all.py --scenario oil_20 --epochs 1500   # быстрый P
 ## 4. Полный цикл (минимальный путь)
 python scripts/generate_data.py --all               # 220 прогонов, ~0.5 ГБ (ночной запуск)
 python -m qpinn.registry list                       # проверка каталога (220 записей)
-python scripts/train_all.py --all --epochs 2000     # чекпоинты PINN (Adam + L-BFGS)
+python scripts/train_all.py --all --epochs 2000     # 9 равномерных сценариев (зональные -> 2D, M5)
 jupyter lab
 - notebooks/04_pinn_baseline.ipynb → Run All — обучение/оценка PINN, MAE на датчиках.
 - notebooks/03b_dataset_browser.ipynb → Run All — формулы, каталог, просмотр данных.
@@ -59,12 +59,21 @@ PINN (M4): сеть 6×64 (tanh), вход (r,t) нормированные на
 3-го рода (кривая кипения h(T_s)), данные датчиков; адаптивные веса (GradNorm-lite).
 Оптимизация: Adam (косинус LR 1e-3→1e-4) + L-BFGS. Обучение — на run00 сценария
 (данные через `qpinn.registry.catalog`; по умолчанию data/processed, иначе data/sample).
+Зональные сценарии (T(r,z,t), h(z)) — 2D-постановка (задел `in_features: 3`), M5.
+Вывод CLI: `[сценарий] MAE номинал (run00): X °C | по N прогонам: mean ± std °C`.
 Контроль качества: MAE на датчиках ≤ 5 °C на номинале; таблица робастности —
 mean±std MAE по 20 прогонам сценария (модель обучена на run00):
 
-## 5. Инверсная задача (идентификация HTC, опционально)
-python scripts/train_inverse.py --all               # ночной запуск
-Разбор — в notebooks/05_pinn_inverse.ipynb.
+## 5. Обратная задача (идентификация HTC)
+python scripts/train_inverse.py --all                         # ночной: water_20/oil_20 (20), прочие 7 (5)
+python scripts/train_inverse.py --scenario oil_20 --max-runs 2 --epochs 600   # быстрая проверка
+Обучение — ТОЛЬКО по датчику в центре (r=0); T_mid (r=4 мм ≈ 1 мм от поверхности) — holdout.
+Обучаемые параметры кривой кипения (3–5): film.h, nucleate.h_peak, nucleate.dT_peak,
+convection.coef, transition.dT_mid (лог-шкала от номинала; `configs/inverse.yaml`).
+Результаты: results/inverse/inverse_runs.csv, inverse_summary.csv, boxplot_params.png.
+Разбор — notebooks/05_pinn_inverse.ipynb.
+Приёмка: параметры в ±30 % (номинал), holdout ≤ 5 °C. Нефть — 2.8 °C / ±14 %; вода — у
+порога (~5–6 °C; жёсткий фронт t≈5–20 с, нужен бюджет epochs 3000). Зональные (h(z)) — M5 (2D).
 
 ## 6. Эксперименты с отказами датчиков (SPC)
 python scripts/fault_experiments.py                 # отчёты и графики в results/

@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from .data import sensor_positions
 from .losses import predict_T
 
 
@@ -29,13 +30,15 @@ def evaluate_scenario(model, cfg, scenario: str, data_dir=None, device=None):
     runs = man[man["scenario"] == scenario]
     if len(runs) == 0:
         raise FileNotFoundError(f"нет прогонов сценария {scenario}")
+    r_vals = np.array([p[0] for p in sensor_positions(scenario)], dtype=float)  # r датчиков (м)
     rows = []
     for _, rec in runs.iterrows():
         sens = load_sensors(rec["run_id"], data_dir)
         stime = np.asarray(sens["time_s"].values, dtype=float)
-        T_true = np.vstack([sens["T_center_C"].values, sens["T_mid_C"].values]).astype(float) + 273.15
-        r = np.concatenate([np.zeros(stime.size), np.full(stime.size, 0.004)])
-        t = np.tile(stime, 2)
+        value_cols = [c for c in sens.columns if c != "time_s"]
+        T_true = np.vstack([np.asarray(sens[c].values, dtype=float) for c in value_cols]) + 273.15
+        r = np.concatenate([np.full(stime.size, rv) for rv in r_vals])
+        t = np.tile(stime, len(r_vals))
         T_pred = predict_numpy(model, r, t, cfg, device)
         mae = float(np.mean(np.abs(T_pred - T_true.flatten())))
         rows.append({"run_id": rec["run_id"], "nominal": bool(rec.get("nominal", False)), "MAE_C": mae})
