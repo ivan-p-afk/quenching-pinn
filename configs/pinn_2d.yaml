@@ -1,0 +1,27 @@
+# Гиперпараметры 2D-осесимметричной PINN (r,z,t), зональные сценарии.
+network:
+  hidden: 128
+  layers: 8
+  in_features: 3
+
+losses:
+  base_weights: {pde: 1.0, ic: 10.0, bc_lat: 10.0, bc_ends: 10.0, data: 100.0}
+  adaptive: true
+  balance_every: 100
+
+sampling:
+  pde: 1000                # коллокация (всего pde+ic+bc_lat+bc_ends = 1768 <= 2048)
+  ic: 256
+  bc_lateral: 256
+  bc_ends: 256
+  field_snapshots: 400     # редкие снимки поля на эпоху
+  resample_every: 100
+  time_power: 2.0          # сгущение к раннему времени (быстрый фронт воды)
+
+training:
+  epochs: 3000             # отладочно; полный — через CLI --epochs
+  lr: 1.0e-3
+  lr_final: 1.0e-4
+  lbfgs_iters: 100
+  checkpoint_every: 250
+  seed: 0
