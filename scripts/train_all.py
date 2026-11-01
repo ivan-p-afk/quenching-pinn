@@ -1,7 +1,7 @@
-"""CLI: обучение PINN-суррогата (--all | --scenario) с параметрами --epochs/--lr.
+"""CLI: обучение PINN-суррогата --all (9 равномерных 1D + 2 зональных 2D) | --scenario.
 
-1D-радиальная модель (M4) применима к равномерным сценариям; зональные
-(T(r,z,t), h(z)) требуют 2D-постановки (M5) и при --all пропускаются с предупреждением.
+Равномерные сценарии (oil/water/polymer) -> 1D-радиальная модель (train).
+Зональные (zonal_water_40/60) -> 2D-осесимметричная (train_2d).
 """
 
 from __future__ import annotations
@@ -24,41 +24,54 @@ def _pick_data_dir(data_dir):
     return None
 
 
+def _train_2d(sc, args, data_dir) -> None:
+    """Обучить зональный сценарий 2D-моделью + L2."""
+    from qpinn.pinn.data2d import load_training_data_2d
+    from qpinn.pinn.train2d import field_l2, train_2d
+    cfg = load_yaml("configs/pinn_2d.yaml")
+    if args.epochs is not None:
+        cfg = {**cfg, "training": {**cfg["training"], "epochs": args.epochs}}
+    model, c, hist, info = train_2d(sc, epochs=args.epochs, lr=args.lr, data_dir=data_dir, config=cfg)
+    d = load_training_data_2d(sc, data_dir)
+    l2 = field_l2(model, c, d, "cpu")
+    print(f"[{sc}] 2D loss {info['loss_first']:.4g} -> {info['loss_last']:.4g} | "
+          f"L2 {l2 * 100:.2f}% | {info['seconds']:.0f} c | {info['checkpoint']}")
+
+
 def main(argv=None) -> None:
-    # UTF-8 вывод: Windows-консоли/пайпы иначе падают на кириллице (cp1252).
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8")
-        except Exception:  # noqa: BLE001 - не критично для работы
+        except Exception:  # noqa: BLE001
             pass
 
-    ap = argparse.ArgumentParser(description="Обучение PINN-суррогата на данных FEM")
+    ap = argparse.ArgumentParser(description="Обучение PINN-суррогата (1D равномерные + 2D зональные)")
     grp = ap.add_mutually_exclusive_group()
-    grp.add_argument("--all", action="store_true", help="обучить все равномерные сценарии")
-    grp.add_argument("--scenario", default=None, help="один сценарий (например oil_20)")
-    ap.add_argument("--epochs", type=int, default=None, help="эпох Adam (по умолчанию из configs/pinn.yaml)")
+    grp.add_argument("--all", action="store_true", help="все 11 сценариев (9×1D + 2×2D)")
+    grp.add_argument("--scenario", default=None, help="один сценарий (oil_20 ... zonal_water_40)")
+    ap.add_argument("--epochs", type=int, default=None, help="эпох Adam (по умолчанию из configs/*.yaml)")
     ap.add_argument("--lr", type=float, default=None, help="начальный LR Adam")
-    ap.add_argument("--data-dir", default=None, help="каталог данных (по умолчанию data/processed -> data/sample)")
-    ap.add_argument("--no-eval", action="store_true", help="не считать MAE на датчиках")
+    ap.add_argument("--data-dir", default=None, help="каталог данных (data/processed -> data/sample)")
+    ap.add_argument("--no-eval", action="store_true", help="не считать MAE на датчиках (1D)")
     args = ap.parse_args(argv)
 
-    cfg = load_yaml("configs/pinn.yaml")
+    cfg1d = load_yaml("configs/pinn.yaml")
+    zonal = {s.name: s.zonal for s in load_scenarios()}
     if args.all:
-        all_sc = load_scenarios()
-        scenarios = [s.name for s in all_sc if not s.zonal]
-        skipped = [s.name for s in all_sc if s.zonal]
-        if skipped:
-            print("пропуск зональных сценариев (нужна 2D-модель, M5): " + ", ".join(skipped))
+        plan = [(s.name, s.zonal) for s in load_scenarios()]
     elif args.scenario:
-        scenarios = [args.scenario]
+        plan = [(args.scenario, zonal.get(args.scenario, False))]
     else:
-        scenarios = [cfg["data"]["scenario"]]
+        plan = [(cfg1d["data"]["scenario"], False)]
     data_dir = _pick_data_dir(args.data_dir)
 
-    for sc in scenarios:
+    for sc, is_zonal in plan:
+        if is_zonal:
+            _train_2d(sc, args, data_dir)
+            continue
         try:
             model, scfg, hist, info = train(sc, epochs=args.epochs, lr=args.lr,
-                                            data_dir=data_dir, config=cfg)
+                                            data_dir=data_dir, config=cfg1d)
         except (ValueError, NotImplementedError) as exc:
             print(f"[{sc}] пропуск: {exc}")
             continue

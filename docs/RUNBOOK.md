@@ -47,7 +47,7 @@ python scripts/train_all.py --scenario oil_20 --epochs 1500   # быстрый P
 ## 4. Полный цикл (минимальный путь)
 python scripts/generate_data.py --all               # 220 прогонов, ~0.5 ГБ (ночной запуск)
 python -m qpinn.registry list                       # проверка каталога (220 записей)
-python scripts/train_all.py --all --epochs 2000     # 9 равномерных сценариев (зональные -> 2D, M5)
+python scripts/train_all.py --all --epochs 2000     # 11 сценариев: 9 равномерных (1D) + 2 зональных (2D)
 jupyter lab
 - notebooks/04_pinn_baseline.ipynb → Run All — обучение/оценка PINN, MAE на датчиках.
 - notebooks/03b_dataset_browser.ipynb → Run All — формулы, каталог, просмотр данных.
