@@ -1,0 +1,3 @@
+# Дополнительные зависимости для режима --timescale (PostgreSQL+TimescaleDB).
+# Основной requirements.txt НЕ меняется; установка: pip install -r requirements-db.txt
+psycopg[binary]==3.2.10

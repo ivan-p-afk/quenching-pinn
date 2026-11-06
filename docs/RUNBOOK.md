@@ -86,7 +86,15 @@ SPC (monitoring): карта Шухарта (I+MR, mu±3σ) и CUSUM (k=0.5σ, h
 ограничение: DOE-разброс номинальной модели (~17°C) доминирует над малыми отказами (докум.).
 
 ## 7. Хранилище временных рядов (демо)
-python scripts/storage_demo.py                      # DuckDB + Parquet, примеры запросов
+# MVP (DuckDB, без внешних сервисов) — грузит каталог, запросы (кривые/скорость/PINN/агрегаты):
+python scripts/storage_demo.py
+# Финальная версия (PostgreSQL+TimescaleDB):
+pip install -r requirements-db.txt
+docker run -d --name qpinn-ts -p 5432:5432 -e POSTGRES_PASSWORD=postgres timescale/timescaledb-ha:pg16
+export QPINN_DB_DSN="postgresql://postgres:postgres@localhost:5432/postgres"
+python scripts/storage_demo.py --timescale          # применяет db/schema.sql, грузит, те же запросы
+Проект/обоснование — docs/ts_storage_design.md; схемы — db/schema.sql (TimescaleDB),
+db/schema_duckdb.sql (MVP). Разбор — notebooks/09_storage_demo.ipynb.
 
 ## 8. GPU (опционально)
 CPU-версия torch достаточна для всех этапов. Если на машине есть NVIDIA GPU:
