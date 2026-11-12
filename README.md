@@ -1,67 +1,92 @@
 # quenching-pinn
 
-PINN-цифровой двойник процесса охлаждения при закалке стали.
+PINN-цифровой двойник процесса охлаждения при закалке стали 45 (пруток Ø10 мм, 900 °C →
+закалочная среда). Эталон — FEM (scikit-fem), суррогат — PINN (PyTorch, CPU/CUDA), контур
+качества — контракты (Design-by-Contract) и статистический мониторинг (SPC: Шухарт, CUSUM).
 
-## Цель проекта
-Построить суррогатную модель теплового состояния заготовки при закалке, которая
-воспроизводит эталонное решение МКЭ (FEM) и позволяет быстро оценивать поля
-температуры и кривые теплового потока. Качество данных и модели контролируется
-контрактами (Design-by-Contract) и статистическим мониторингом (SPC: карты
-Шухарта, CUSUM).
+Полное руководство по запуску — [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
 ## Стек
-- Python 3.12, виртуальное окружение venv (см. `scripts/bootstrap.bat`).
-- numpy, scipy, pandas, pyarrow, zarr — обработка данных.
-- scikit-fem — эталонный FEM-решатель.
-- torch (CPU) — PINN-суррогат (device-agnostic: CUDA при наличии, иначе CPU).
-- duckdb — хранилище временных рядов и запросы.
-- matplotlib, ipywidgets, jupyterlab — визуализация и дашборды.
-- pytest — тесты; jupytext/nbstripout — версионирование ноутбуков.
+Python 3.12, venv; numpy/scipy/pandas/pyarrow/zarr; scikit-fem (FEM); torch (CPU, device-agnostic);
+duckdb (+ PostgreSQL/TimescaleDB — целевое хранилище); matplotlib/ipywidgets/ipympl/jupyterlab;
+pytest; jupytext/nbstripout.
 
 ## Структура
-- `src/qpinn/` — исходный код: physics, registry, solver, acquisition, data,
-  contracts, pinn, monitoring, utils.
-- `notebooks/` — учебно-демонстрационные ноутбуки.
-- `docs/` — документация (`RUNBOOK.md`, `architecture.md`, `physics_formulas.md`).
-- `tests/` — автотесты; `scripts/` — утилиты сборки; `configs/` — YAML-конфиги.
-- `data/{raw,processed,sample}` — сырые/обработанные данные и пример.
+```
+quenching-pinn/
+├── configs/     steel45, htc, boiling_zones, scenarios, doe, pinn, pinn_2d, inverse (YAML)
+├── data/        raw/, processed/ (в git нет), sample/ (пример ≤5 МБ)
+├── db/          schema.sql (TimescaleDB), schema_duckdb.sql (MVP)
+├── docs/        RUNBOOK, plan, physics_notes, architecture, physics_formulas, ts_storage_design
+├── notebooks/   01…09 (+03b), пары .py↔.ipynb (jupytext)
+├── scripts/     bootstrap.bat, generate_data, train_all, train_2d, train_inverse,
+│                fault_experiments, storage_demo, generate_formulas_doc
+├── src/qpinn/   physics, registry, solver, data, contracts, pinn, monitoring
+├── tests/       pytest
+└── pyproject.toml, requirements.txt, requirements-db.txt
+```
 
-## Запуск
-Полное руководство — [docs/RUNBOOK.md](docs/RUNBOOK.md). Кратко:
-1. `scripts/bootstrap.bat` — создать `.venv` и установить зависимости.
-2. `.venv\Scripts\activate` — активировать окружение.
-3. `python -m pytest` — прогнать тесты.
+## Схема данных (поток)
+```
+physics ─► solver/FEM ─► data/generator ─► registry/catalog
+   runs.parquet (метаданные, 220) · sensors/*.parquet (10 Гц) · fields/*.zarr (T(r,z,t), фазы)
+                                   │
+        ┌──────────────────────────┼────────────────────────────┐
+        ▼                          ▼                            ▼
+  pinn (1D/2D/инверсия)      monitoring/SPC               db/ (TimescaleDB / DuckDB)
+        │                          │                            │
+        └──────────► notebooks 04–09 · dashboard · storage_demo ◄┘
+```
 
-## Этапы развития
-1. **M0** — каркас проекта, окружение, тесты.
-2. **M1** — физика и формулы (`registry/formulas.py` + `docs/physics_formulas.md`).
-3. **M2** — FEM-эталон (`solver`).
-4. **M3** — генерация данных по DOE (11 сценариев × 20 прогонов), каталог (`registry/catalog.py`).
-5. **M4–M5** — PINN-ядро (`pinn`) и обучение суррогата.
-6. **M6** — инверсная задача (идентификация HTC).
-7. **M7** — SPC-мониторинг (`monitoring`), эксперименты с отказами датчиков.
-8. **M8–M9** — дашборд, интеграция, документация.
+## Воспроизведение (все этапы)
+```bash
+scripts/bootstrap.bat                    # 1. окружение (.venv + зависимости + ядро qpinn)
+.venv\Scripts\activate
+python -m pytest                         #    тесты
+python scripts/generate_data.py --all    # 2. данные: 220 прогонов (~52 МБ)
+python scripts/train_all.py --all --epochs 2000   # 3. PINN: 9 равномерных (1D) + 2 зональных (2D)
+python scripts/train_inverse.py --all    # 4. обратная задача HTC (опц., ночь)
+python scripts/fault_experiments.py --scenario oil_20   # 5. SPC-отказы (опц.)
+python scripts/storage_demo.py           # 6. хранилище, DuckDB (опц.; без Docker)
+# 7. ноутбуки: jupyter lab → 01…09 (+03b), Kernel → Restart & Run All
+```
 
+## Команды
+| Задача | Команда |
+|---|---|
+| Окружение | `scripts/bootstrap.bat` |
+| Тесты | `python -m pytest` |
+| Каталог | `python -m qpinn.registry list` |
+| Данные | `python scripts/generate_data.py --all` (быстро: `--scenario oil_20 --n-runs 2`) |
+| Обучение 1D+2D | `python scripts/train_all.py --all --epochs 2000` |
+| Обучение 2D | `python scripts/train_2d.py --all` |
+| Инверсия HTC | `python scripts/train_inverse.py --all` |
+| SPC-отказы | `python scripts/fault_experiments.py --scenario oil_20` |
+| Хранилище DuckDB | `python scripts/storage_demo.py` |
+| Хранилище TimescaleDB | `python scripts/storage_demo.py --timescale` (DSN `QPINN_DB_DSN`) |
+| Формулы LaTeX | `python scripts/generate_formulas_doc.py` |
+
+## Ноутбуки
+01 физика · 02 FEM · 03 синтетика · 03b каталог · 04 PINN 1D · 05 инверсия · 06 PINN 2D ·
+07 SPC · 08 дашборд · 09 хранилище (все — Restart & Run All).
+
+## Документация
+- [docs/RUNBOOK.md](docs/RUNBOOK.md) — запуск, полный цикл, проверка на чистой машине.
+- [docs/plan.md](docs/plan.md) — этапы, теги v0.0.0…v1.0.0, модули.
+- [docs/physics_notes.md](docs/physics_notes.md) — физические допущения.
+- [docs/ts_storage_design.md](docs/ts_storage_design.md) — представление данных (ГОСТ 42010).
+- [docs/architecture.md](docs/architecture.md), [docs/physics_formulas.md](docs/physics_formulas.md).
 
 ## Контракты (Design by Contract)
-
-Контракты применяются **в рантайме** и при нарушении блокируют расчёт с диагнозом
-`[код] (модуль): причина`. Проверки — в `src/qpinn/contracts/` (подключены в
-`acquisition`, `generator`, `catalog`, `generate_data`).
+Применяются в рантайме; при нарушении блокируют расчёт с диагнозом `[код] (модуль): причина`.
+Проверки — `src/qpinn/contracts/` (подключены в acquisition, generator, catalog, generate_data).
 
 ```python
 import numpy as np
 from qpinn.contracts import ContractViolation, check_temperature_range, check_phase_fractions
 
-# «сломанный» датчик: 1500 °C вне допустимого диапазона [20; 1000] °C
 try:
     check_temperature_range(np.array([900.0, 1500.0]))
 except ContractViolation as e:
-    print(e)   # [TEMP_RANGE] (acquisition): температура 900.0..1500.0 °C выходит за [20, 1000] °C
-
-# «битый» прогон: доли фаз не суммируются в 1
-try:
-    check_phase_fractions(np.array([0.5]), np.array([0.5]), np.array([0.5]))
-except ContractViolation as e:
-    print(e)   # [PHASE_SUM] (solver): Σf ≠ 1 ...
+    print(e)   # [TEMP_RANGE] (acquisition): температура ... выходит за [20, 1000] °C
 ```

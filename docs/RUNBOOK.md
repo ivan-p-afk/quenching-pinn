@@ -3,8 +3,7 @@
 PINN-цифровой двойник процесса охлаждения при закалке стали.
 Эталонная модель — FEM (scikit-fem), суррогат — PINN (PyTorch), контур качества —
 контракты (DbC) и статистический мониторинг (Шухарт, CUSUM).
-Все команды ниже актуальны для полной сборки v1.0.0; на ранних этапах
-часть скриптов ещё не существует — используйте ноутбуки по порядку.
+Все команды актуальны для финальной сборки v1.0.0 — все скрипты и ноутбуки присутствуют.
 
 ## Требования
 - Windows 10/11 (на Linux — те же команды с другой активацией, см. «Примечания»)
@@ -42,10 +41,13 @@ python -m pytest                                    # тесты
 python -m qpinn.registry list --scenario oil_20     # каталог прогонов (после M3)
 python -m qpinn.registry list --run water_20_run00  # один прогон
 python scripts/generate_data.py --help              # справка по генерации (после M3)
-python scripts/train_all.py --scenario oil_20 --epochs 1500   # быстрый PINN (M4)
+python scripts/train_all.py --scenario oil_20 --epochs 1500   # быстрый PINN (M5)
 
 ## 4. Полный цикл (минимальный путь)
 python scripts/generate_data.py --all               # 220 прогонов, ~0.5 ГБ (ночной запуск)
+# Примечание: генерация water_40 (переохлаждение T<bath на грубой сетке) и polymer_40/60
+# (энергобаланс 1.3–1.7% > 1%) может пропускаться с предупреждением — известные ограничения
+# FEM-решателя на текущих контрактах M4; существующий data/processed (M3) содержит все 220.
 python -m qpinn.registry list                       # проверка каталога (220 записей)
 python scripts/train_all.py --all --epochs 2000     # 11 сценариев: 9 равномерных (1D) + 2 зональных (2D)
 jupyter lab
@@ -54,12 +56,12 @@ jupyter lab
 - notebooks/08_dashboard.ipynb → Run All — интерактивный дашборд.
 - Остальные ноутбуки 00..09 выполняются по порядку и содержат объяснения.
 
-PINN (M4): сеть 6×64 (tanh), вход (r,t) нормированные на (R, t_end), выход T.
+PINN (M5): сеть 6×64 (tanh), вход (r,t) нормированные на (R, t_end), выход T.
 Лоссы: невязка PDE (1D-радиальная, источник q_фаз из FEM), НУ (T=T0), ГУ
 3-го рода (кривая кипения h(T_s)), данные датчиков; адаптивные веса (GradNorm-lite).
 Оптимизация: Adam (косинус LR 1e-3→1e-4) + L-BFGS. Обучение — на run00 сценария
 (данные через `qpinn.registry.catalog`; по умолчанию data/processed, иначе data/sample).
-Зональные сценарии (T(r,z,t), h(z)) — 2D-постановка (задел `in_features: 3`), M5.
+Зональные сценарии (T(r,z,t), h(z)) — 2D-постановка (см. §9).
 Вывод CLI: `[сценарий] MAE номинал (run00): X °C | по N прогонам: mean ± std °C`.
 Контроль качества: MAE на датчиках ≤ 5 °C на номинале; таблица робастности —
 mean±std MAE по 20 прогонам сценария (модель обучена на run00):
@@ -73,7 +75,7 @@ convection.coef, transition.dT_mid (лог-шкала от номинала; `co
 Результаты: results/inverse/inverse_runs.csv, inverse_summary.csv, boxplot_params.png.
 Разбор — notebooks/05_pinn_inverse.ipynb.
 Приёмка: параметры в ±30 % (номинал), holdout ≤ 5 °C. Нефть — 2.8 °C / ±14 %; вода — у
-порога (~5–6 °C; жёсткий фронт t≈5–20 с, нужен бюджет epochs 3000). Зональные (h(z)) — M5 (2D).
+порога (~5–6 °C; жёсткий фронт t≈5–20 с, нужен бюджет epochs 3000). Зональные (h(z)) — 2D (см. §9).
 
 ## 6. Эксперименты с отказами датчиков (SPC)
 python scripts/fault_experiments.py --scenario oil_20   # таблица + графики в results/monitoring/
@@ -109,6 +111,16 @@ python scripts/train_2d.py --scenario zonal_water_40 --epochs 3000   # быст�
 ≤2048 коллокационных точек, пересэмплирование, адаптивные веса (GradNorm).
 Метрики: MAE на датчиках (все 20 прогонов), field L2 (отн.), T(r,z) vs FEM в results/2d/.
 Приёмка: MAE датчиков ≤5–7 °C, L2 ≤3 %. Разбор — notebooks/06_pinn_2d.ipynb.
+
+## 10. Проверка на чистой машине (с нуля)
+1. Python 3.12 (python.org, launcher py) → scripts/bootstrap.bat (создаст .venv, зависимости, ядро qpinn).
+2. .venv\Scripts\activate
+3. python -m pytest                                  # тесты (зелёные)
+4. python scripts/generate_data.py --scenario oil_20 --n-runs 2   # быстрая генерация (2 прогона); полный: --all
+5. python scripts/train_all.py --scenario oil_20 --epochs 800     # быстрый PINN
+6. jupyter lab → notebooks/03b_dataset_browser.ipynb (Run All) — формулы/каталог/данные
+7. jupyter lab → notebooks/08_dashboard.ipynb (Run All) — интерактивный дашборд
+Итог: README + этот RUNBOOK достаточны для подъёма проекта на чистой Windows-машине.
 
 ## Примечания
 - Несколько версий Python не мешают друг другу: версия выбирается командой py -3.12

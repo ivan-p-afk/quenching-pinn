@@ -22,10 +22,15 @@ from qpinn.data.doe import build_design
 from qpinn.data.generator import generate_run
 from qpinn.physics.config import load_material, project_root
 from qpinn.registry.catalog import load_manifest, save_manifest
-from qpinn.contracts.checks import check_checksums, check_files_exist, check_storage_budget
+from qpinn.contracts.checks import ContractViolation, check_checksums, check_files_exist, check_storage_budget
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except Exception:  # noqa: BLE001
+            pass
     ap = argparse.ArgumentParser(description="Генерация синтетических данных quenching-pinn")
     ap.add_argument("--all", action="store_true", help="все прогоны DOE")
     ap.add_argument("--scenario", default=None, help="только один сценарий")
@@ -59,7 +64,11 @@ def main() -> None:
     manifest = load_manifest(str(out))
     records = []
     for i, run in enumerate(sel, 1):
-        rec = generate_run(run, doe, out, material=material)
+        try:
+            rec = generate_run(run, doe, out, material=material)
+        except ContractViolation as exc:
+            print(f"[{i}/{len(sel)}] {run.run_id}: пропуск ({exc})")
+            continue
         records.append(rec)
         print(f"[{i}/{len(sel)}] {run.run_id}: OK (checksum {rec['checksum'][:10]})")
 

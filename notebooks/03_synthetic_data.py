@@ -13,7 +13,9 @@ import matplotlib.pyplot as plt
 
 from qpinn.data.doe import build_design
 from qpinn.data.generator import generate_run
-from qpinn.physics.config import load_material, load_yaml
+from qpinn.physics.config import load_material, load_yaml, project_root
+from qpinn.registry.catalog import load_sensors
+from qpinn.contracts import ContractViolation
 
 runs, doe = build_design()
 df = pd.DataFrame([vars(r) for r in runs])
@@ -39,15 +41,29 @@ fig.suptitle("LHS-вариации сценария water_20"); fig.tight_layout
 
 # %%
 local = copy.deepcopy(doe)
-local["design"]["mesh"] = {"nr": 8, "nz": 20}
 mat = load_material()
 tmp = Path(tempfile.mkdtemp())
+proc = project_root() / "data" / "processed" / "sensors"
+
+
+def _sensor_df(run):
+    """Датчики номинала: из каталога (data/processed) или генерация (с перехватом контрактов)."""
+    if (proc / f"{run.run_id}.parquet").exists():
+        return load_sensors(run.run_id, "data/processed")
+    try:
+        generate_run(run, local, tmp, material=mat, field_hz_override=1.0)
+        return pd.read_parquet(tmp / "sensors" / f"{run.run_id}.parquet")
+    except ContractViolation as exc:
+        print(f"{run.scenario}: пропуск генерации ({str(exc)[:70]})")
+        return None
+
+
 nominal_base = [r for r in runs if r.nominal and not r.zonal]
 plt.figure(figsize=(10, 5))
 for r in nominal_base:
-    generate_run(r, local, tmp, material=mat, field_hz_override=1.0)
-    s = pd.read_parquet(tmp / "sensors" / f"{r.run_id}.parquet")
-    plt.plot(s["time_s"], s["T_mid_C"], label=r.scenario)
+    s = _sensor_df(r)
+    if s is not None:
+        plt.plot(s["time_s"], s["T_mid_C"], label=r.scenario)
 plt.xlabel("t, с"); plt.ylabel("T (r=4 мм), °C"); plt.legend(fontsize=7, ncol=2)
 plt.title("9 номинальных сценариев"); plt.grid(True, alpha=0.3); plt.tight_layout(); plt.show()
 
@@ -58,9 +74,9 @@ plt.title("9 номинальных сценариев"); plt.grid(True, alpha=0
 w_runs = [r for r in runs if r.scenario == "water_20"][1:6]
 plt.figure(figsize=(10, 5))
 for r in w_runs:
-    generate_run(r, local, tmp, material=mat, field_hz_override=1.0)
-    s = pd.read_parquet(tmp / "sensors" / f"{r.run_id}.parquet")
-    plt.plot(s["time_s"], s["T_mid_C"], label=f"{r.run_id} (пер={r.transfer_s:.1f} с, h×{r.htc_scale:.2f})")
+    s = _sensor_df(r)
+    if s is not None:
+        plt.plot(s["time_s"], s["T_mid_C"], label=f"{r.run_id} (пер={r.transfer_s:.1f} с, h×{r.htc_scale:.2f})")
 plt.xlabel("t, с"); plt.ylabel("T (r=4 мм), °C"); plt.legend(fontsize=7)
 plt.title("Влияние вариаций (water_20)"); plt.grid(True, alpha=0.3); plt.tight_layout(); plt.show()
 
