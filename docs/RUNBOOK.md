@@ -5,11 +5,38 @@ PINN-цифровой двойник процесса охлаждения пр�
 контракты (DbC) и статистический мониторинг (Шухарт, CUSUM).
 Все команды актуальны для финальной сборки v1.0.0 — все скрипты и ноутбуки присутствуют.
 
+## Запуск через Docker (рекомендуется)
+
+Требуется только Docker (Desktop с `docker compose`). Из корня проекта:
+
+```bash
+docker compose up --build
+```
+
+- Собирается образ (`Dockerfile`: `python:3.12-slim` + зависимости из `requirements.txt`
+  + пакет `qpinn` в editable-режиме + ядро Jupyter `qpinn`).
+- Открыть **http://localhost:8888** — Jupyter Lab с корнем проекта; токен не требуется.
+- В ноутбуках ядро выбирается автоматически (окружение контейнера).
+
+Команды в контейнере (сервис `jupyter`):
+
+```bash
+docker compose run --rm jupyter python -m pytest
+docker compose run --rm jupyter python scripts/generate_data.py --scenario oil_20 --n-runs 2
+docker compose run --rm jupyter python scripts/train_all.py --scenario oil_20 --epochs 200
+docker compose exec jupyter bash
+docker compose down
+```
+
+Тома `./data/raw`, `./data/processed`, `./checkpoints`, `./results` подключены в
+`docker-compose.yml` и сохраняют результаты на хосте между перезапусками и пересборками.
+Пример `data/sample/` запечён в образ — ноутбуки 03b/04/07 работают сразу после старта.
+
 ## Требования
-- Windows 10/11 (на Linux — те же команды с другой активацией, см. «Примечания»)
-- Python 3.12 (с python.org; галочку «Add python.exe to PATH» НЕ ставить —
-  используется launcher py)
-- Доступ в интернет при первой установке зависимостей
+- Docker Desktop с `docker compose` — для запуска через Docker (рекомендуемый путь), ИЛИ
+- Windows 10/11 + Python 3.12 (с python.org; галочку «Add python.exe to PATH» НЕ ставить —
+  используется launcher py) — для локального запуска через venv
+- Доступ в интернет при первой сборке образа / установке зависимостей
 
 ## 1. Получение кода
 git clone <URL_репозитория>

@@ -1,0 +1,26 @@
+# VCS и окружения
+.git/
+.gitignore
+.venv/
+venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Сгенерированные/тяжёлые артефакты (регенерируются скриптами;
+# data/sample намеренно НЕ исключаем — он нужен ноутбукам внутри образа).
+data/raw/
+data/processed/
+checkpoints/
+results/
+mlruns/
+*.log
+.env
+
+# Docker и IDE
+Dockerfile
+docker-compose.yml
+.dockerignore
+.vscode/
+.idea/

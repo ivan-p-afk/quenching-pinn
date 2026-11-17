@@ -6,6 +6,37 @@ PINN-цифровой двойник процесса охлаждения пр�
 
 Полное руководство по запуску — [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
+## Быстрый старт (Docker, рекомендуется)
+
+Нужен только установленный Docker (Desktop с `docker compose`). Из корня проекта:
+
+```bash
+docker compose up --build
+```
+
+Затем откройте в браузере **http://localhost:8888** — Jupyter Lab с корнем проекта
+(`notebooks/`, `data/sample/`, `src/`). Токен не требуется: порт проброшен только на localhost.
+
+Команды внутри контейнера (сервис `jupyter`):
+
+```bash
+docker compose run --rm jupyter python -m pytest                      # тесты
+docker compose run --rm jupyter python scripts/generate_data.py --scenario oil_20 --n-runs 2
+docker compose exec jupyter bash                                      # оболочка в контейнере
+docker compose down                                                   # остановить
+```
+
+`data/raw/`, `data/processed/`, `checkpoints/` и `results/` смонтированы томами (см.
+`docker-compose.yml`), поэтому сгенерированные данные и модели сохраняются между пересборками.
+Пример `data/sample/` запечён в образ — ноутбуки 03b/04/07 работают сразу после старта.
+Образ в GitHub не коммитится: он собирается из `Dockerfile` и `requirements.txt`
+(версии библиотек зафиксированы).
+
+### Альтернатива: локальный запуск без Docker (venv)
+
+Python 3.12 + `scripts/bootstrap.bat` (создаст `.venv`, поставит зависимости и ядро `qpinn`),
+затем `.venv\Scripts\activate` и `jupyter lab`. Подробно — [docs/RUNBOOK.md](docs/RUNBOOK.md).
+
 ## Стек
 Python 3.12, venv; numpy/scipy/pandas/pyarrow/zarr; scikit-fem (FEM); torch (CPU, device-agnostic);
 duckdb (+ PostgreSQL/TimescaleDB — целевое хранилище); matplotlib/ipywidgets/ipympl/jupyterlab;
@@ -23,7 +54,7 @@ quenching-pinn/
 │                fault_experiments, storage_demo, generate_formulas_doc
 ├── src/qpinn/   physics, registry, solver, data, contracts, pinn, monitoring
 ├── tests/       pytest
-└── pyproject.toml, requirements.txt, requirements-db.txt
+└── pyproject.toml, requirements.txt, requirements-db.txt, Dockerfile, docker-compose.yml
 ```
 
 ## Схема данных (поток)

@@ -1,0 +1,17 @@
+services:
+  jupyter:
+    build: .
+    image: quenching-pinn:latest
+    container_name: quenching-pinn-jupyter
+    ports:
+      - "8888:8888"
+    volumes:
+      # Генерируемые артефакты сохраняются на хосте между пересборками образа.
+      # data/sample уже запечён в образ, поэтому ноутбуки работают сразу.
+      - ./data/raw:/app/data/raw
+      - ./data/processed:/app/data/processed
+      - ./checkpoints:/app/checkpoints
+      - ./results:/app/results
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
