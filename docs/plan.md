@@ -1,6 +1,6 @@
 # План развития quenching-pinn: этапы, теги, модули
 
-## 1. Этапы (M0–M10 + финальная сборка)
+## 1. Этапы (M0–M11, финальная сборка)
 
 | Этап | Содержание | Ключевые модули | Тег |
 |---|---|---|---|
@@ -15,7 +15,7 @@
 | M8 | SPC-мониторинг + эксперименты с отказами | `monitoring/{shewhart,cusum,fault_sim}`, `scripts/fault_experiments.py` | `v0.8.0` |
 | M9 | Интерактивный дашборд (ipywidgets) | `notebooks/08_dashboard` | `v0.9.0` |
 | M10 | Проект и демо хранилища временных рядов | `db/`, `scripts/storage_demo.py`, `docs/ts_storage_design.md` | `v0.10.0` |
-| **финал** | Сборка, README, plan, physics_notes, RUNBOOK, аудит | `README.md`, `docs/{plan,physics_notes,RUNBOOK}.md` | **`v1.0.0`** |
+| M11 | Финализация: сборка, README, plan, physics_notes, RUNBOOK, аудит | `README.md`, `docs/{plan,physics_notes,RUNBOOK}.md` | **`v1.0.0`** |
 
 ## 2. Теги
 
@@ -33,7 +33,7 @@ v0.7.0  feat: PINN 2D для зон кипения (M7)
 v0.8.0  feat: SPC-мониторинг и эксперименты с отказами (M8)
 v0.9.0  feat: интерактивный дашборд (M9)
 v0.10.0 feat: проект и демо хранилища временных рядов (M10)
-v1.0.0  final: сборка, документация и аудит (финал)
+v1.0.0  docs: финализация проекта (M11)
 ```
 
 ## 3. Карта модулей `src/qpinn/`

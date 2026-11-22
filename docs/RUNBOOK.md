@@ -30,7 +30,7 @@ docker compose down
 
 Тома `./data/raw`, `./data/processed`, `./checkpoints`, `./results` подключены в
 `docker-compose.yml` и сохраняют результаты на хосте между перезапусками и пересборками.
-Пример `data/sample/` запечён в образ — ноутбуки 03b/04/07 работают сразу после старта.
+Пример `data/sample/` запечён в образ — ноутбуки 01, 02, 03b, 04 работают сразу; 05–09 требуют полного набора (`generate_data.py --all`).
 
 ## Требования
 - Docker Desktop с `docker compose` — для запуска через Docker (рекомендуемый путь), ИЛИ
@@ -71,7 +71,7 @@ python scripts/generate_data.py --help              # справка по ген
 python scripts/train_all.py --scenario oil_20 --epochs 1500   # быстрый PINN (M5)
 
 ## 4. Полный цикл (минимальный путь)
-python scripts/generate_data.py --all               # 220 прогонов, ~0.5 ГБ (ночной запуск)
+python scripts/generate_data.py --all               # 220 прогонов, ~50 МБ (длительный FEM-расчёт)
 # Примечание: генерация water_40 (переохлаждение T<bath на грубой сетке) и polymer_40/60
 # (энергобаланс 1.3–1.7% > 1%) может пропускаться с предупреждением — известные ограничения
 # FEM-решателя на текущих контрактах M4; существующий data/processed (M3) содержит все 220.
@@ -79,9 +79,9 @@ python -m qpinn.registry list                       # проверка ката�
 python scripts/train_all.py --all --epochs 2000     # 11 сценариев: 9 равномерных (1D) + 2 зональных (2D)
 jupyter lab
 - notebooks/04_pinn_baseline.ipynb → Run All — обучение/оценка PINN, MAE на датчиках.
-- notebooks/03b_dataset_browser.ipynb → Run All — формулы, каталог, просмотр данных.
+- notebooks/03b_dataset_browser.ipynb → Run All — каталог и просмотр данных.
 - notebooks/08_dashboard.ipynb → Run All — интерактивный дашборд.
-- Остальные ноутбуки 00..09 выполняются по порядку и содержат объяснения.
+- Остальные ноутбуки 01…09 (+03b) выполняются по порядку и содержат объяснения.
 
 PINN (M5): сеть 6×64 (tanh), вход (r,t) нормированные на (R, t_end), выход T.
 Лоссы: невязка PDE (1D-радиальная, источник q_фаз из FEM), НУ (T=T0), ГУ
@@ -120,14 +120,14 @@ python scripts/storage_demo.py
 # Финальная версия (PostgreSQL+TimescaleDB):
 pip install -r requirements-db.txt
 docker run -d --name qpinn-ts -p 5432:5432 -e POSTGRES_PASSWORD=postgres timescale/timescaledb-ha:pg16
-export QPINN_DB_DSN="postgresql://postgres:postgres@localhost:5432/postgres"
+export QPINN_DB_DSN="postgresql://postgres:postgres@localhost:5432/postgres"   # Windows CMD: set QPINN_DB_DSN=...
 python scripts/storage_demo.py --timescale          # применяет db/schema.sql, грузит, те же запросы
 Проект/обоснование — docs/ts_storage_design.md; схемы — db/schema.sql (TimescaleDB),
 db/schema_duckdb.sql (MVP). Разбор — notebooks/09_storage_demo.ipynb.
 
 ## 8. GPU (опционально)
 CPU-версия torch достаточна для всех этапов. Если на машине есть NVIDIA GPU:
-pip install torch --index-url https://download.pytorch.org/whl/cu121
+pip install torch --index-url https://download.pytorch.org/whl/cu126
 Код сам определяет устройство (CUDA/CPU).
 
 ## 9. 2D осесимметричная PINN (зональные сценарии)
