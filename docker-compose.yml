@@ -1,11 +1,45 @@
 services:
+  # Основное хранилище временных рядов — PostgreSQL + TimescaleDB.
+  # Схему создаёт генератор (scripts/generate_data.py через qpinn.registry.timescale).
+  timescaledb:
+    image: timescale/timescaledb-ha:pg16
+    container_name: quenching-pinn-timescaledb
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=postgres
+    volumes:
+      - tsdata:/home/postgres/pgdata
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   jupyter:
     build: .
     image: quenching-pinn:latest
     container_name: quenching-pinn-jupyter
+    depends_on:
+      timescaledb:
+        condition: service_healthy
     ports:
-      - "8888:8888"
+      - "8937:8888"
     volumes:
+      # Живой код с хоста — правки в VS Code сразу видны в контейнере,
+      # пересборка образа не нужна. Пакет qpinn установлен в editable-режиме
+      # и импортируется из /app/src = ./src.
+      # После правки .py-файлов в src перезапустите ядро Jupyter
+      # (Kernel → Restart) или выполните: docker compose restart.
+      - ./src:/app/src
+      - ./notebooks:/app/notebooks
+      - ./scripts:/app/scripts
+      - ./configs:/app/configs
+      - ./tests:/app/tests
+      - ./pyproject.toml:/app/pyproject.toml
+      - ./jupytext.toml:/app/jupytext.toml
       # Генерируемые артефакты сохраняются на хосте между пересборками образа.
       # data/sample уже запечён в образ, поэтому ноутбуки работают сразу.
       - ./data/raw:/app/data/raw
@@ -14,4 +48,10 @@ services:
       - ./results:/app/results
     environment:
       - PYTHONUNBUFFERED=1
+      # DSN для подключения к сервису timescaledb (из контейнера — по имени сервиса).
+      - QPINN_DB_DSN=postgresql://postgres:postgres@timescaledb:5432/postgres
     restart: unless-stopped
+
+volumes:
+  tsdata:
+

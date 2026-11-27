@@ -6,7 +6,7 @@
 # `scripts/train_all.py --all`. Свойства — в конце ноутбука.
 
 # %%
-%matplotlib widget
+# %matplotlib widget
 import warnings; warnings.filterwarnings("ignore")
 import numpy as np
 import matplotlib.pyplot as plt

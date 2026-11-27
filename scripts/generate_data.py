@@ -61,6 +61,12 @@ def main() -> None:
 
     out = project_root() / args.data_dir
     material = load_material()
+    try:
+        from qpinn.registry import timescale
+        if timescale.db_enabled():
+            timescale.init_db()
+    except Exception as exc:  # noqa: BLE001
+        print(f"БД: предупреждение — инициализация пропущена ({exc})")
     manifest = load_manifest(str(out))
     records = []
     for i, run in enumerate(sel, 1):
@@ -81,6 +87,12 @@ def main() -> None:
     check_files_exist(combined, out)
     check_checksums(combined, out)
     check_storage_budget(out)
+    try:
+        from qpinn.registry import timescale
+        if timescale.db_enabled():
+            timescale.refresh_aggregates()
+    except Exception as exc:  # noqa: BLE001
+        print(f"БД: предупреждение — агрегаты не обновлены ({exc})")
     print(f"готово: {len(records)} прогонов; манифест: {out / 'runs.parquet'}")
 
 

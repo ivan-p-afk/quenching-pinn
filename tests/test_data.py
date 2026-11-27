@@ -87,8 +87,8 @@ def test_generate_run_deterministic(tmp_path) -> None:
     doe2["design"]["mesh"] = {"nr": 6, "nz": 12}
     mat = load_material()
     r = runs[1]
-    rec1 = generate_run(r, doe2, tmp_path / "a", material=mat, field_hz_override=1.0)
-    rec2 = generate_run(r, doe2, tmp_path / "b", material=mat, field_hz_override=1.0)
+    rec1 = generate_run(r, doe2, tmp_path / "a", material=mat, field_hz_override=1.0, db_write=False)
+    rec2 = generate_run(r, doe2, tmp_path / "b", material=mat, field_hz_override=1.0, db_write=False)
     assert rec1["checksum"] == rec2["checksum"]
     assert (tmp_path / "a" / rec1["sensor_path"]).exists()
     assert (tmp_path / "a" / rec1["field_path"]).exists()

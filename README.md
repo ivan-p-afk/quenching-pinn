@@ -14,32 +14,33 @@ PINN-цифровой двойник процесса охлаждения пр�
 docker compose up --build
 ```
 
-Откройте **http://localhost:8888** — Jupyter Lab с корнем проекта (токен не требуется).
+Откройте **http://localhost:8937** — Jupyter Lab с корнем проекта (токен не требуется).
+
+Сервисы Compose: `jupyter` (Jupyter Lab) и `timescaledb` (PostgreSQL + TimescaleDB,
+порт 5432) — основное хранилище временных рядов телеметрии (DSN передаётся в контейнер
+`jupyter` через `QPINN_DB_DSN`).
 
 Команды в контейнере (сервис `jupyter`):
 
 ```bash
-docker compose run --rm jupyter python -m pytest    # тесты
-docker compose exec jupyter bash                    # оболочка в контейнере
-docker compose down                                 # остановить
+docker compose run --rm jupyter python -m pytest                 # тесты
+docker compose run --rm jupyter python scripts/analytics.py      # аналитика по данным в TimescaleDB
+docker compose exec jupyter bash                                 # оболочка в контейнере
+docker compose down                                              # остановить
 ```
 
-### Без Docker (venv)
-
-Нужен Python 3.12 (Windows):
-
-```bash
-scripts/bootstrap.bat        # .venv + зависимости + ядро Jupyter "qpinn"
-.venv\Scripts\activate
-jupyter lab                  # → http://localhost:8888
-```
-
-Linux/macOS: `python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && pip install -e .` (подробнее — `docs/RUNBOOK.md`).
+Код проекта (`src/`, `notebooks/`, `scripts/`, `configs/`, `tests/`, `pyproject.toml`)
+проброшен в контейнер bind-mount'ом (`docker-compose.yml`), поэтому правки в VS Code
+подхватываются без пересборки образа. После изменения `.py`-файлов перезапустите ядро
+Jupyter (`Kernel → Restart`) или выполните `docker compose restart`. Пересборка
+(`docker compose up --build`) нужна только при первом запуске и при изменении зависимостей
+(`requirements.txt`).
 
 ## Данные и ноутбуки
 
 В образе уже есть пример `data/sample` (2 прогона), поэтому ноутбуки `01`, `02`, `03b`, `04`
-работают сразу после запуска. Полный набор (220 прогонов) генерируется скриптом:
+работают сразу после запуска. Полный набор (220 прогонов) генерируется скриптом (при запуске
+через Docker генератор дополнительно пишет датчики и метаданные в TimescaleDB):
 
 ```bash
 docker compose run --rm jupyter python scripts/generate_data.py --all
@@ -54,9 +55,10 @@ docker compose run --rm jupyter python scripts/generate_data.py --all
 quenching-pinn/
 ├── src/qpinn/    physics, solver, pinn, data, registry, contracts, monitoring
 ├── notebooks/    Jupyter: 01…09 (+03b), пары .py ↔ .ipynb (jupytext)
-├── scripts/      bootstrap, generate_data, train_*, storage_demo, …
+├── scripts/      generate_data, train_*, analytics, …
 ├── configs/      YAML: физика, HTC, DOE, PINN
 ├── data/sample/  пример данных (2 прогона)
+├── db/           схема хранилища TimescaleDB (schema.sql)
 ├── tests/        pytest
 ├── docs/         RUNBOOK, architecture, physics_notes, physics_formulas, plan, ts_storage_design
 └── Dockerfile, docker-compose.yml, requirements.txt

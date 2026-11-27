@@ -28,5 +28,5 @@ RUN python -m ipykernel install --name qpinn --display-name "Python 3.12 (qpinn)
 EXPOSE 8888
 
 # Jupyter Lab слушает все интерфейсы контейнера без токена/пароля — для локальной
-# проверки достаточно открыть http://localhost:8888 (порт проброшен в compose).
+# проверки достаточно открыть http://localhost:8937 (порт проброшен в compose).
 CMD ["jupyter", "lab", "--ip=0.0.0.0", "--port=8888", "--allow-root", "--no-browser", "--IdentityProvider.token=", "--ServerApp.password="]

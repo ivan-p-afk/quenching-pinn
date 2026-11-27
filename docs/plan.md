@@ -4,7 +4,7 @@
 
 | Этап | Содержание | Ключевые модули | Тег |
 |---|---|---|---|
-| M0 | Каркас проекта: venv, pyproject, тесты, git | `scripts/bootstrap.bat`, `pyproject.toml` | `v0.0.0` |
+| M0 | Каркас проекта: окружение (Docker), pyproject, тесты, git | `Dockerfile`, `pyproject.toml` | `v0.0.0` |
 | M1 | Физика стали 45, реестр формул (LaTeX) | `physics/{properties,config,htc}`, `registry/formulas` | `v0.1.0` |
 | M2 | FEM-эталон (scikit-fem) | `solver/{fem_solver,analytical}` | `v0.2.0` |
 | M3 | DOE-генерация (220 прогонов), каталог | `data/{doe,acquisition,storage,generator}`, `registry/catalog` | `v0.3.0` |
@@ -14,7 +14,7 @@
 | M7 | PINN 2D (r,z,t) для зон кипения | `pinn/{data2d,losses2d,train2d}`, `scripts/train_2d.py` | `v0.7.0` |
 | M8 | SPC-мониторинг + эксперименты с отказами | `monitoring/{shewhart,cusum,fault_sim}`, `scripts/fault_experiments.py` | `v0.8.0` |
 | M9 | Интерактивный дашборд (ipywidgets) | `notebooks/08_dashboard` | `v0.9.0` |
-| M10 | Проект и демо хранилища временных рядов | `db/`, `scripts/storage_demo.py`, `docs/ts_storage_design.md` | `v0.10.0` |
+| M10 | Проект хранилища временных рядов + запись в БД | `db/`, `src/qpinn/registry/timescale.py`, `scripts/analytics.py`, `docs/ts_storage_design.md` | `v0.10.0` |
 | M11 | Финализация: сборка, README, plan, physics_notes, RUNBOOK, аудит | `README.md`, `docs/{plan,physics_notes,RUNBOOK}.md` | **`v1.0.0`** |
 
 ## 2. Теги
@@ -45,8 +45,8 @@ v1.0.0  docs: финализация проекта (M11)
 - **contracts/** — `checks.py` (проверки DbC), `decorators.py` (pre/postcondition/invariant).
 - **pinn/** — `model` (сеть), `data`/`data2d` (загрузка), `losses`/`losses2d` (PDE/НУ/ГУ/данные), `train`/`train2d` (Adam+L-BFGS, GradNorm), `evaluate`/`evaluate`, `inverse` (обратная задача HTC).
 - **monitoring/** — `shewhart.py` (I+MR карта), `cusum.py` (k=0.5σ, h=4σ), `fault_sim.py` (инъекции отказов).
-- **db/** (корень) — `schema.sql` (TimescaleDB), `schema_duckdb.sql` (MVP).
-- **scripts/** — bootstrap, generate_data, train_all, train_2d, train_inverse, fault_experiments, storage_demo, generate_formulas_doc.
+- **db/** (корень) — `schema.sql` (TimescaleDB).
+- **scripts/** — generate_data, train_all, train_2d, train_inverse, fault_experiments, analytics, generate_formulas_doc.
 - **notebooks/** — 01…09 (+03b), пары `.py`↔`.ipynb` (jupytext).
 
 ## 4. Поток данных
@@ -56,7 +56,7 @@ physics/ ─► solver/FEM ─► data/generator ─► registry/catalog (runs.p
                                                │
                             ┌──────────────────┼───────────────────┐
                             ▼                  ▼                   ▼
-                     pinn (1D/2D/инверсия)  monitoring/SPC     db/ (TimescaleDB/DuckDB)
+                     pinn (1D/2D/инверсия)  monitoring/SPC     db/ (TimescaleDB)
                             │                  │                   │
-                            └────────► notebooks 04–09 / dashboard / storage_demo ◄┘
+                            └────────► notebooks 04–09 / dashboard / analytics ◄┘
 ```

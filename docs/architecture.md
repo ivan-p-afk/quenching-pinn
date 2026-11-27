@@ -44,11 +44,14 @@ flowchart TD
 ## 3. Представление данных
 (заготовка) Потоки данных: сырые прогоны → контракты → каталог
 (`data/processed/runs.parquet`) → обучение FEM/PINN → отчёты SPC (`results/`).
+Параллельно генератор и обучение аддитивно пишут временные ряды и прогнозы в TimescaleDB
+(аналитика — `scripts/analytics.py`); чтение проекта остаётся файловым (Parquet/Zarr).
 Внутри расчёта температура в К; в данных и на графиках — °C.
 
 ## 4. Представление развёртывания
 (заготовка) Основной способ — Docker (`Dockerfile`, `docker-compose.yml`): образ
 `python:3.12-slim` с зависимостями из `requirements.txt`, пакетом `qpinn` (editable)
-и JupyterLab на порту 8888; данные/чекпоинты — в томах. Альтернатива — локальный venv
-(Python 3.12, `scripts/bootstrap.bat`). CPU-инференс torch; данные и чекпоинты вне git,
-регенерируются из `scripts/`.
+и JupyterLab на порту 8937; данные/чекпоинты — в томах. Хранилище временных рядов —
+сервис `timescaledb` (PostgreSQL + TimescaleDB, том `tsdata`), схема — `db/schema.sql`.
+Запуск — только через Docker (локальный venv не используется). CPU-инференс torch;
+данные и чекпоинты вне git, регенерируются из `scripts/`.

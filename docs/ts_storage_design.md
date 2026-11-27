@@ -1,8 +1,8 @@
 # Система хранения временных рядов ЦД закалки — представление данных (ГОСТ 42010)
 
 Проект системы хранения телеметрии цифрового двойника quenching-pinn: обоснование выбора,
-модель данных, DDL, развёртывание, клиент. **Финальная (целевая) версия — PostgreSQL 15+ +
-TimescaleDB 2.x.** Для локального демо без внешних сервисов — **DuckDB** с идентичной схемой.
+модель данных, DDL, развёртывание, клиент. Хранилище — **PostgreSQL 15+ + TimescaleDB 2.x**
+(сервис `timescaledb` в `docker-compose.yml`).
 
 ---
 
@@ -23,7 +23,7 @@ TimescaleDB 2.x.** Для локального демо без внешних с
 | R4 | SQL-аналитика: кривые охлаждения, |dT/dt|, сравнение с PINN, агрегаты |
 | R5 | Downsampling (1 с → 1 мин), retention, сжатие |
 | R6 | 2D-поля T(r,z,t), f — НЕ временные ряды (хранятся в Zarr, связь по `run_id`) |
-| R7 | Питон-экосистема (pandas/psycopg), развёртывание без обязательных внешних сервисов для демо |
+| R7 | Питон-экосистема (pandas/psycopg), развёртывание через Docker Compose (сервис `timescaledb`) |
 
 ## 3. Потоки данных
 
@@ -32,18 +32,18 @@ flowchart LR
   GEN[FEM generate_data.py] --> CAT[(Каталог runs.parquet)]
   GEN --> PARQ[sensors/*.parquet 10 Гц]
   GEN --> ZARR[fields/*.zarr T(r,z,t), f]
-  CAT --> ETL[Конвейер загрузки]
-  PARQ --> ETL
-  PINN[PINN checkpoints] --> ETL
-  HTC[htc.yaml] --> ETL
-  BZ[boiling_zones.yaml] --> ETL
-  ETL --> TS[(PostgreSQL+TimescaleDB)]
-  ETL --> ZARRDB[(Zarr, ссылка run_id)]
-  TS --> Q[SQL / SPC / дашборд]
+  GEN --> TS[(PostgreSQL+TimescaleDB)]
+  PINN[PINN train_all.py] --> TS
+  HTC[htc.yaml] --> TS
+  BZ[boiling_zones.yaml] --> TS
+  TS --> Q[SQL-аналитика / analytics.py / notebooks]
 ```
 
 Векторная схема: ряд = (run_id, sensor_id, ts, value). 2D-поля остаются в Zarr
-(`run.field_path`), БД хранит только ссылку и метаданные.
+(`run.field_path`), БД хранит только ссылку и метаданные. Запись в БД аддитивна поверх
+файлов: генератор пишет `run/sensor/measurement` и справочники, обучение —
+`model_version/prediction`; чтение проекта (каталог, PINN, SPC) остаётся файловым.
+БД — приёмник для аналитики.
 
 ## 4. Модель данных
 
@@ -126,7 +126,7 @@ erDiagram
 
 ## 5. Сравнение вариантов
 
-| Критерий | Parquet + DuckDB (MVP) | InfluxDB | Apache IoTDB | **PostgreSQL + TimescaleDB** |
+| Критерий | Parquet + DuckDB (рассмотрен) | InfluxDB | Apache IoTDB | **PostgreSQL + TimescaleDB** |
 |---|---|---|---|---|
 | SQL | Да (полный) | Частично (InfluxQL/Flux) | Частично (IoTDB-SQL) | **Полный ANSI SQL** |
 | Сжатие | Parquet (zstd) | Высокое | Высокое (по столбцам) | Высокое (native compression) |
@@ -140,17 +140,17 @@ erDiagram
 
 **Почему не InfluxDB/IoTDB:** они заточены под чистые метрики, но метаданные прогонов,
 моделей, HTC и зон требуют реляционных связей (FK, JOIN) — это сильная сторона PostgreSQL.
-**Почему не только Parquet+DuckDB:** нет долговременного сервера, retention/сжатия/непрерывных
-агрегатов «из коробки», конкурентного доступа. DuckDB отлично подходит для MVP/аналитики, но
-не для целевой промышленной системы.
+**Почему не Parquet+DuckDB:** нет долговременного сервера, retention/сжатия/непрерывных
+агрегатов «из коробки», конкурентного доступа.
 
 ## 6. Решение
 
-- **Финальная (целевая) версия — PostgreSQL 15+ + TimescaleDB 2.x**: полный SQL + реляционные
-  связи, hypertable по времени с партиционированием по `run_id`, непрерывные агрегаты,
-  сжатие и retention, отличная Python-экосистема, промышленная применимость.
-- **DuckDB — только MVP-демо** с **идентичной моделью данных** (таблицы/VIEW), для запуска
-  без внешних сервисов (`scripts/storage_demo.py` по умолчанию).
+- **PostgreSQL 15+ + TimescaleDB 2.x** — единственное хранилище временных рядов: полный SQL +
+  реляционные связи, hypertable по времени с партиционированием по `run_id`, непрерывные
+  агрегаты, сжатие и retention, отличная Python-экосистема, промышленная применимость.
+- Развёртывание — сервис `timescaledb` в `docker-compose.yml`; запись — аддитивно из
+  генератора (`scripts/generate_data.py`) и обучения (`scripts/train_all.py`), аналитика —
+  `scripts/analytics.py` (DSN из `QPINN_DB_DSN`).
 
 ## 7. DDL TimescaleDB
 
@@ -169,8 +169,8 @@ erDiagram
 - Таблицы `model_version` (версии/метрики), `htc_curve` (параметры кипения),
   `boiling_zone` (зоны z, FK на htc_curve), `sensor`, `run`.
 
-MVP-эквивалент для DuckDB — `db/schema_duckdb.sql` (та же модель; hypertable/политики
-эмулируются таблицей, VIEW и индексами).
+Схема применяется автоматически при инициализации (`qpinn.registry.timescale.init_db()`,
+её вызывает `scripts/generate_data.py`) или вручную: `psql "$QPINN_DB_DSN" -f db/schema.sql`.
 
 ## 8. Поля T(r,z,t) и доли фаз — в Zarr
 
@@ -189,8 +189,7 @@ MVP-эквивалент для DuckDB — `db/schema_duckdb.sql` (та же м�
 **Выбор для разработки/демо — Docker** (одна команда, без конфликтов):
 
 ```bash
-docker run -d --name qpinn-ts -p 5432:5432 \
-  -e POSTGRES_PASSWORD=postgres timescale/timescaledb-ha:pg16
+docker compose up -d timescaledb
 export QPINN_DB_DSN='postgresql://postgres:postgres@localhost:5432/postgres'
 ```
 
@@ -198,14 +197,16 @@ export QPINN_DB_DSN='postgresql://postgres:postgres@localhost:5432/postgres'
 
 ## 10. Python-клиент и конвейер загрузки
 
-- **Клиент:** `psycopg` (v3, `psycopg[binary]` — отдельный `requirements-db.txt`) + `pandas`.
-- **Конвейер** (`scripts/storage_demo.py`):
-  1. `runs.parquet` → таблица `run`;
-  2. датчики `sensors/*.parquet` (широкий формат) → long-формат `measurement`
-     (run_id, sensor_id, ts, time_s, value_c); `ts = база + time_s`;
-  3. прогнозы PINN (`checkpoints/pinn_*.pt`) → `prediction`;
-  4. метаданные моделей → `model_version`; HTC/зоны → `htc_curve`/`boiling_zone`.
-- Загрузка — `COPY ... FROM STDIN` (psycopg3) для скорости; в DuckDB — `INSERT ... BY NAME`.
+- **Клиент:** `psycopg` (v3, `psycopg[binary]` в `requirements.txt`) + `pandas`.
+- **Запись (аддитивно поверх файлов)** — модуль `src/qpinn/registry/timescale.py`:
+  1. генератор (`scripts/generate_data.py`): `run` (метаданные), `sensor`, `measurement`
+     (широкий формат sensors/*.parquet → long: run_id, sensor_id, ts, time_s, value_c);
+     справочники `htc_curve`/`boiling_zone` — из `configs/*.yaml`;
+  2. обучение (`scripts/train_all.py`): `model_version` (метрики) и `prediction`
+     (прогнозы PINN по датчикам);
+  3. идемпотентность: `DELETE ... WHERE run_id` + `COPY`, `ON CONFLICT` для справочников.
+- **Аналитика (чтение)** — `scripts/analytics.py` и `notebooks/09_storage_demo.ipynb`.
+- Загрузка — `COPY ... FROM STDIN` (psycopg3) для скорости.
 
 ## 11. Примеры SQL
 
@@ -249,5 +250,6 @@ GROUP BY bucket ORDER BY bucket;
 
 ---
 
-**Итог:** целевая система — PostgreSQL+TimescaleDB (`db/schema.sql`); MVP-демо — DuckDB
-с идентичной моделью (`db/schema_duckdb.sql`, `scripts/storage_demo.py`).
+**Итог:** хранилище временных рядов для аналитики — PostgreSQL+TimescaleDB (`db/schema.sql`,
+сервис `timescaledb` в `docker-compose.yml`, драйвер `psycopg`, запись из генератора/обучения,
+чтение — `scripts/analytics.py`); чтение проекта остаётся файловым (Parquet/Zarr).

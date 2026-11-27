@@ -1,4 +1,6 @@
 # Связка ноутбуков: для каждого файла в notebooks/ хранится пара
 # .ipynb (для запуска) + .py:percent (для читаемого diff в git).
-[formats]
-"notebooks/" = "ipynb,py:percent"
+# Строковая форма (а не словарь [formats]): словарный вариант
+# "notebooks/" = "ipynb,py:percent" в jupytext нормализуется некорректно
+# и даёт ошибочный парный путь //<name>.py («escapes the directory»).
+formats = "ipynb,py:percent"

@@ -50,5 +50,6 @@ FEM — неявный Эйлер + Пикар, адаптивный шаг, э�
 
 ## 10. Политика хранения (≤1 ГБ)
 Датчики — Parquet (10 Гц); поля T(r,z,t)/фазы — Zarr v3 float32 + zstd (самодостаточные сетки);
-каталог — runs.parquet. Целевая СУБД временных рядов — PostgreSQL+TimescaleDB (docs/ts_storage_design.md),
-MVP-демо — DuckDB (идентичная схема). Общий объём данных ≤1 ГБ.
+каталог — runs.parquet. СУБД временных рядов — PostgreSQL+TimescaleDB (docs/ts_storage_design.md,
+сервис `timescaledb` в docker-compose.yml; запись из генератора/обучения, аналитика — analytics.py).
+Общий объём данных ≤1 ГБ.

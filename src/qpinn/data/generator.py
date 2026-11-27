@@ -53,8 +53,23 @@ def _htc_callable(run: RunSpec):
     return lambda z, Ts, Tb: s * np.asarray(base(z, Ts, Tb), dtype=float)
 
 
-def generate_run(run: RunSpec, doe: dict, data_dir: str | Path, material=None, field_hz_override: float | None = None) -> dict:
-    """Выполнить один прогон и записать файлы. Вернуть запись каталога (dict)."""
+def _maybe_write_db(rec: dict, sensor_df, sensors) -> None:
+    """Аддитивно записать прогон в TimescaleDB; при ошибке — предупреждение, не падение."""
+    try:
+        from ..registry import timescale
+        if not timescale.db_enabled():
+            return
+        timescale.write_generated_run(rec, sensor_df, sensors)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[{rec.get('run_id', '?')}] БД: предупреждение — прогон не записан ({exc})")
+
+
+def generate_run(run: RunSpec, doe: dict, data_dir: str | Path, material=None,
+                 field_hz_override: float | None = None, db_write: bool | None = None) -> dict:
+    """Выполнить один прогон и записать файлы. Вернуть запись каталога (dict).
+
+    ``db_write``: None — по окружению (QPINN_DB_DSN), False — не писать в БД.
+    """
     design = doe["design"]
     nr, nz = int(design["mesh"]["nr"]), int(design["mesh"]["nz"])
     duration = float(design["duration_s"])
@@ -100,7 +115,7 @@ def generate_run(run: RunSpec, doe: dict, data_dir: str | Path, material=None, f
     field_path = data_dir / "fields" / f"{run.run_id}.zarr"
     write_fields_zarr(field_path, res.times, res.nodes, res.triangles, fields)
 
-    return {
+    rec = {
         "run_id": run.run_id, "scenario": run.scenario, "medium": run.medium,
         "zonal": run.zonal, "bath_C": run.bath_C, "T0_C": run.T0_C,
         "transfer_s": run.transfer_s, "htc_scale": run.htc_scale,
@@ -111,3 +126,6 @@ def generate_run(run: RunSpec, doe: dict, data_dir: str | Path, material=None, f
         "git_hash": git_hash(),
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
+    if db_write is not False:
+        _maybe_write_db(rec, df, sensors)
+    return rec

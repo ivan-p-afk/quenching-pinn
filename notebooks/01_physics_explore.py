@@ -86,3 +86,5 @@ from IPython.display import Markdown, display
 
 md = (project_root() / "docs" / "physics_formulas.md").read_text(encoding="utf-8")
 display(Markdown(md))
+
+# %%

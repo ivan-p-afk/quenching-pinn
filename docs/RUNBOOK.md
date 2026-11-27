@@ -15,13 +15,16 @@ docker compose up --build
 
 - Собирается образ (`Dockerfile`: `python:3.12-slim` + зависимости из `requirements.txt`
   + пакет `qpinn` в editable-режиме + ядро Jupyter `qpinn`).
-- Открыть **http://localhost:8888** — Jupyter Lab с корнем проекта; токен не требуется.
+- Открыть **http://localhost:8937** — Jupyter Lab с корнем проекта; токен не требуется.
+- Сервис `timescaledb` (PostgreSQL + TimescaleDB, порт 5432) поднимается вместе с проектом —
+  это основное хранилище временных рядов (DSN в контейнере `jupyter` задан через `QPINN_DB_DSN`).
 - В ноутбуках ядро выбирается автоматически (окружение контейнера).
 
 Команды в контейнере (сервис `jupyter`):
 
 ```bash
 docker compose run --rm jupyter python -m pytest
+docker compose run --rm jupyter python scripts/analytics.py      # аналитика по данным в TimescaleDB
 docker compose run --rm jupyter python scripts/generate_data.py --scenario oil_20 --n-runs 2
 docker compose run --rm jupyter python scripts/train_all.py --scenario oil_20 --epochs 200
 docker compose exec jupyter bash
@@ -32,10 +35,15 @@ docker compose down
 `docker-compose.yml` и сохраняют результаты на хосте между перезапусками и пересборками.
 Пример `data/sample/` запечён в образ — ноутбуки 01, 02, 03b, 04 работают сразу; 05–09 требуют полного набора (`generate_data.py --all`).
 
+Код проекта (`./src`, `./notebooks`, `./scripts`, `./configs`, `./tests`, `./pyproject.toml`)
+тоже смонтирован в контейнер bind-mount'ом — правки в VS Code видны сразу, без пересборки
+образа (пакет `qpinn` установлен в editable-режиме и импортируется из `/app/src = ./src`).
+После правки `.py`-файлов перезапустите ядро Jupyter (`Kernel → Restart`) или выполните
+`docker compose restart`. Пересборка (`docker compose up --build`) нужна только при первом
+запуске и при изменении зависимостей (`requirements.txt`) или структуры пакета.
+
 ## Требования
-- Docker Desktop с `docker compose` — для запуска через Docker (рекомендуемый путь), ИЛИ
-- Windows 10/11 + Python 3.12 (с python.org; галочку «Add python.exe to PATH» НЕ ставить —
-  используется launcher py) — для локального запуска через venv
+- Docker Desktop с `docker compose` (единственный поддерживаемый способ запуска)
 - Доступ в интернет при первой сборке образа / установке зависимостей
 
 ## 1. Получение кода
@@ -43,27 +51,18 @@ git clone <URL_репозитория>
 cd quenching-pinn
 (или распаковать архив в папку и открыть терминал в ней)
 
-## 2. Создание окружения (один раз)
-PowerShell/CMD в корне проекта:
-scripts/bootstrap.bat
-Скрипт создаст .venv (через py -3.12), установит зависимости из requirements.txt
-(версии закреплены), пакет qpinn в editable-режиме и зарегистрирует ядро Jupyter
-`qpinn` (Python 3.12). Перерегистрировать ядро без переустановки:
-`scripts\install_kernel.bat`
+## 2. Окружение (Docker)
 
-Активация окружения при последующих запусках:
-.venv\Scripts\activate
+Окружение создаётся автоматически при `docker compose up --build`: образ на основе
+`python:3.12-slim` + зависимости из `requirements.txt` + пакет `qpinn` (editable) +
+ядро Jupyter `qpinn`. Локальный venv/bootstrap не используется.
 
 ### Запуск ноутбуков
-jupyter lab
-# или: jupyter notebook
-Открыв ноутбук, выберите ядро «Python 3.12 (qpinn)»:
-- Jupyter: Kernel → Change Kernel → Python 3.12 (qpinn);
-- VS Code: вверху ноутбука имя ядра → Python 3.12 (qpinn), либо
-  Ctrl+Shift+P → Python: Select Interpreter → .venv (Python 3.12.10).
-Затем Kernel → Restart Kernel → Run All.
+Откройте http://localhost:8937 и выберите ядро «Python 3.12 (qpinn)»
+(Kernel → Restart Kernel → Run All).
 
 ## 3. Проверка работоспособности
+# Команды выполняются в контейнере: docker compose run --rm jupyter <команда>
 python -m pytest                                    # тесты
 python -m qpinn.registry list --scenario oil_20     # каталог прогонов (после M3)
 python -m qpinn.registry list --run water_20_run00  # один прогон
@@ -114,16 +113,22 @@ SPC (monitoring): карта Шухарта (I+MR, mu±3σ) и CUSUM (k=0.5σ, h
 (CUSUM ловит малый сдвиг раньше Шухарта; Шухарт — одиночный выброс). На реальных невязках
 ограничение: DOE-разброс номинальной модели (~17°C) доминирует над малыми отказами (докум.).
 
-## 7. Хранилище временных рядов (демо)
-# MVP (DuckDB, без внешних сервисов) — грузит каталог, запросы (кривые/скорость/PINN/агрегаты):
-python scripts/storage_demo.py
-# Финальная версия (PostgreSQL+TimescaleDB):
-pip install -r requirements-db.txt
-docker run -d --name qpinn-ts -p 5432:5432 -e POSTGRES_PASSWORD=postgres timescale/timescaledb-ha:pg16
-export QPINN_DB_DSN="postgresql://postgres:postgres@localhost:5432/postgres"   # Windows CMD: set QPINN_DB_DSN=...
-python scripts/storage_demo.py --timescale          # применяет db/schema.sql, грузит, те же запросы
-Проект/обоснование — docs/ts_storage_design.md; схемы — db/schema.sql (TimescaleDB),
-db/schema_duckdb.sql (MVP). Разбор — notebooks/09_storage_demo.ipynb.
+## 7. Хранилище временных рядов (PostgreSQL + TimescaleDB)
+
+Хранилище — сервис `timescaledb` из `docker-compose.yml` (PostgreSQL 16 + TimescaleDB).
+В контейнере `jupyter` DSN задан через `QPINN_DB_DSN`; запись аддитивна поверх файлов:
+- генератор (`scripts/generate_data.py`) пишет run/sensor/measurement и справочники
+  htc_curve/boiling_zone (схема создаётся автоматически);
+- обучение (`scripts/train_all.py`) пишет model_version/prediction.
+
+# Аналитика по уже заполненной БД (кривые, скорость, PINN, минутные агрегаты):
+docker compose run --rm jupyter python scripts/analytics.py
+
+# Прямой доступ к БД:
+docker compose exec timescaledb psql -U postgres
+
+Проект/обоснование — docs/ts_storage_design.md; схема — db/schema.sql;
+разбор — notebooks/09_storage_demo.ipynb.
 
 ## 8. GPU (опционально)
 CPU-версия torch достаточна для всех этапов. Если на машине есть NVIDIA GPU:
@@ -140,22 +145,18 @@ python scripts/train_2d.py --scenario zonal_water_40 --epochs 3000   # быст�
 Приёмка: MAE датчиков ≤5–7 °C, L2 ≤3 %. Разбор — notebooks/06_pinn_2d.ipynb.
 
 ## 10. Проверка на чистой машине (с нуля)
-1. Python 3.12 (python.org, launcher py) → scripts/bootstrap.bat (создаст .venv, зависимости, ядро qpinn).
-2. .venv\Scripts\activate
-3. python -m pytest                                  # тесты (зелёные)
-4. python scripts/generate_data.py --scenario oil_20 --n-runs 2   # быстрая генерация (2 прогона); полный: --all
-5. python scripts/train_all.py --scenario oil_20 --epochs 800     # быстрый PINN
-6. jupyter lab → notebooks/03b_dataset_browser.ipynb (Run All) — формулы/каталог/данные
-7. jupyter lab → notebooks/08_dashboard.ipynb (Run All) — интерактивный дашборд
-Итог: README + этот RUNBOOK достаточны для подъёма проекта на чистой Windows-машине.
+1. Установить Docker Desktop (с `docker compose`).
+2. docker compose up --build                             # jupyter + timescaledb
+3. docker compose run --rm jupyter python -m pytest      # тесты (зелёные)
+4. docker compose run --rm jupyter python scripts/generate_data.py --scenario oil_20 --n-runs 2
+5. docker compose run --rm jupyter python scripts/train_all.py --scenario oil_20 --epochs 800
+6. http://localhost:8937 → notebooks/03b_dataset_browser.ipynb (Run All)
+7. http://localhost:8937 → notebooks/08_dashboard.ipynb (Run All)
+8. http://localhost:8937 → notebooks/09_storage_demo.ipynb (аналитика TimescaleDB)
+Итог: README + этот RUNBOOK достаточны для подъёма проекта на чистой машине с Docker.
 
 ## Примечания
-- Несколько версий Python не мешают друг другу: версия выбирается командой py -3.12
-  (список установленных: py -0). Окружение проекта активируется из .venv.
 - Данные (data/processed ≤ 1 ГБ) и чекпоинты (checkpoints/) в git не хранятся —
   регенерируются скриптами; в репозитории лежит только пример (data/sample).
-- Ядро Jupyter: выбирайте «Python 3.12 (qpinn)» — регистрируется автоматически
-  при scripts/bootstrap.bat (или scripts\install_kernel.bat).
-- Linux/macOS: python3.12 -m venv .venv && source .venv/bin/activate &&
-  pip install -r requirements.txt && pip install -e .
+- Аналитика по TimescaleDB: scripts/analytics.py (данные наполняются генератором и обучением).
 - CLI-аргументы скриптов могут меняться — актуальная справка: <скрипт> --help.
