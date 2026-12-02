@@ -49,6 +49,17 @@ docker compose run --rm jupyter python scripts/generate_data.py --all
 Полный цикл (данные, обучение PINN, инверсия HTC, SPC, хранилище) и список ноутбуков
 `01…09 (+03b)` — в **[docs/RUNBOOK.md](docs/RUNBOOK.md)**.
 
+## Документация
+
+Подробности — в папке [`docs/`](docs/):
+
+- [RUNBOOK.md](docs/RUNBOOK.md) — запуск, полный цикл, CLI, приёмка;
+- [architecture.md](docs/architecture.md) — архитектура и развёртывание;
+- [physics_notes.md](docs/physics_notes.md) — физические допущения и модель;
+- [physics_formulas.md](docs/physics_formulas.md) — реестр формул (LaTeX);
+- [plan.md](docs/plan.md) — этапы, теги, карта модулей;
+- [ts_storage_design.md](docs/ts_storage_design.md) — хранилище временных рядов (TimescaleDB).
+
 ## Структура
 
 ```

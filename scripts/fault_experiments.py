@@ -15,7 +15,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from qpinn.monitoring import cusum, fault_sim, shewhart
+from qpinn.monitoring import cusum, fault_sim
 from qpinn.physics.config import load_yaml, project_root
 from qpinn.registry.catalog import load_manifest, load_sensors
 

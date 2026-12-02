@@ -43,7 +43,7 @@ v1.0.0  docs: финализация проекта (M11)
 - **solver/** — `fem_solver.py` (2D осесимметричный МКЭ, неявный Эйлер), `analytical.py` (ряд Бесселя для верификации).
 - **data/** — `doe.py` (латинский гиперкуб), `acquisition.py` (имитатор АСУТП: шум/пропуски/выбросы), `storage.py` (Parquet+Zarr), `generator.py` (прогон FEM+датчики+поля).
 - **contracts/** — `checks.py` (проверки DbC), `decorators.py` (pre/postcondition/invariant).
-- **pinn/** — `model` (сеть), `data`/`data2d` (загрузка), `losses`/`losses2d` (PDE/НУ/ГУ/данные), `train`/`train2d` (Adam+L-BFGS, GradNorm), `evaluate`/`evaluate`, `inverse` (обратная задача HTC).
+- **pinn/** — `model` (сеть), `data`/`data2d` (загрузка), `losses`/`losses2d` (PDE/НУ/ГУ/данные), `train`/`train2d` (Adam+L-BFGS, GradNorm), `evaluate`, `inverse` (обратная задача HTC).
 - **monitoring/** — `shewhart.py` (I+MR карта), `cusum.py` (k=0.5σ, h=4σ), `fault_sim.py` (инъекции отказов).
 - **db/** (корень) — `schema.sql` (TimescaleDB).
 - **scripts/** — generate_data, train_all, train_2d, train_inverse, fault_experiments, analytics, generate_formulas_doc.

@@ -10,3 +10,10 @@ __pycache__/
 .pytest_cache/
 results/
 *.log
+env/
+venv/
+*.pyc
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

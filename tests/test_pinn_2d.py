@@ -14,7 +14,7 @@ from qpinn.pinn import losses2d as L2
 from qpinn.pinn.data2d import load_training_data_2d
 from qpinn.pinn.model import PINN
 from qpinn.pinn.train import _prop_tensors
-from qpinn.pinn.train2d import field_l2, predict_numpy_2d, train_2d
+from qpinn.pinn.train2d import field_l2, load_model_2d, predict_numpy_2d, train_2d
 
 DATA = "data/processed"
 
@@ -92,3 +92,18 @@ def test_predict_and_l2(trained) -> None:
     assert np.isfinite(l2) and l2 > 0
     T = predict_numpy_2d(m, np.array([0.0, 0.002]), np.array([0.05, 0.05]), np.array([0.0, 0.0]), c, "cpu")
     assert T.shape == (2,) and np.all(np.isfinite(T))
+
+
+def test_load_model_2d_roundtrip(tmp_path) -> None:
+    """Сохранение/загрузка 2D-чекпоинта: предсказания совпадают."""
+    cfg = {"R": 5e-3, "L": 0.1, "t_end": 60.0, "T0": 1173.15, "bath": 293.15}
+    config = {"network": {"hidden": 16, "layers": 3, "in_features": 3}}
+    m = PINN(16, 3, 3).double()
+    torch.save({"model": m.state_dict(), "cfg": cfg, "config": config, "epoch": 0},
+               tmp_path / "pinn2d_zonal_water_40.pt")
+    m2, cfg2 = load_model_2d("zonal_water_40", str(tmp_path), "cpu")
+    r = np.array([0.0, 2e-3])
+    z = np.array([0.02, 0.08])
+    t = np.array([1.0, 5.0])
+    assert np.allclose(predict_numpy_2d(m, r, z, t, cfg, "cpu"),
+                       predict_numpy_2d(m2, r, z, t, cfg2, "cpu"))
