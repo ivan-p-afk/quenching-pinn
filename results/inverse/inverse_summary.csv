@@ -1,0 +1,4 @@
+,rel_film.h,rel_film.h,rel_nucleate.h_peak,rel_nucleate.h_peak,rel_nucleate.dT_peak,rel_nucleate.dT_peak,rel_convection.coef,rel_convection.coef,rel_transition.dT_mid,rel_transition.dT_mid,holdout_mae_C,holdout_mae_C
+,mean,std,mean,std,mean,std,mean,std,mean,std,mean,std
+scenario,,,,,,,,,,,,
+oil_20,0.2709681735863864,,-0.8646647167633873,,0.10874908088633048,,0.029336357117684977,,-0.03976182562028013,,6.232602130458768,

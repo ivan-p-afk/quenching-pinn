@@ -1,14 +1,11 @@
 .venv/
 data/raw/
-data/processed/
-checkpoints/
 mlruns/
 __pycache__/
 .ipynb_checkpoints/
 *.egg-info/
 .env
 .pytest_cache/
-results/
 *.log
 env/
 venv/

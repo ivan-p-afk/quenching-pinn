@@ -1,0 +1,7 @@
+fault,shewhart,cusum,contract,note
+stuck,51,23,False,залипший датчик
+drift_0.05,-1,89,False,дрейф +0.05 °C/с
+outliers,106,85,True,выбросы ±40 °C
+dropout,0,0,True,пропадание 15 отсч.
+medium_swap,0,0,True,масло→вода
+model_degradation,313,129,False,старый чекпоинт (150 эп.)
