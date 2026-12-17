@@ -5,7 +5,7 @@ PINN-цифровой двойник процесса охлаждения пр�
 контракты (DbC) и статистический мониторинг (Шухарт, CUSUM).
 Все команды актуальны для финальной сборки v1.0.0 — все скрипты и ноутбуки присутствуют.
 
-## Запуск через Docker (рекомендуется)
+## Запуск через Docker
 
 Требуется только Docker (Desktop с `docker compose`). Из корня проекта:
 
@@ -14,7 +14,7 @@ docker compose up --build
 ```
 
 - Собирается образ (`Dockerfile`: `python:3.12-slim` + зависимости из `requirements.txt`
-  + пакет `qpinn` в editable-режиме + ядро Jupyter `qpinn`).
+  + пакет `qpinn` + ядро Jupyter `qpinn`).
 - Открыть **http://localhost:8937** — Jupyter Lab с корнем проекта; токен не требуется.
 - Сервис `timescaledb` (PostgreSQL + TimescaleDB, порт 5432) поднимается вместе с проектом —
   это основное хранилище временных рядов (DSN в контейнере `jupyter` задан через `QPINN_DB_DSN`).
@@ -32,18 +32,11 @@ docker compose down
 ```
 
 Тома `./data/raw`, `./data/processed`, `./checkpoints`, `./results` подключены в
-`docker-compose.yml` и сохраняют результаты на хосте между перезапусками и пересборками.
-Пример `data/sample/` запечён в образ — ноутбуки 01, 02, 03b, 04 работают сразу; 05–09 требуют полного набора (`generate_data.py --all`).
-
-Код проекта (`./src`, `./notebooks`, `./scripts`, `./configs`, `./tests`, `./pyproject.toml`)
-тоже смонтирован в контейнер bind-mount'ом — правки в VS Code видны сразу, без пересборки
-образа (пакет `qpinn` установлен в editable-режиме и импортируется из `/app/src = ./src`).
-После правки `.py`-файлов перезапустите ядро Jupyter (`Kernel → Restart`) или выполните
-`docker compose restart`. Пересборка (`docker compose up --build`) нужна только при первом
-запуске и при изменении зависимостей (`requirements.txt`) или структуры пакета.
+`docker-compose.yml`. `data/processed` (220 прогонов) и обученные чекпоинты (`checkpoints/`)
+уже в репозитории, поэтому все ноутбуки `01…09 (+03b)` работают сразу.
 
 ## Требования
-- Docker Desktop с `docker compose` (единственный поддерживаемый способ запуска)
+- Docker Desktop с `docker compose`
 - Доступ в интернет при первой сборке образа / установке зависимостей
 
 ## 1. Получение кода
@@ -54,8 +47,8 @@ cd quenching-pinn
 ## 2. Окружение (Docker)
 
 Окружение создаётся автоматически при `docker compose up --build`: образ на основе
-`python:3.12-slim` + зависимости из `requirements.txt` + пакет `qpinn` (editable) +
-ядро Jupyter `qpinn`. Локальный venv/bootstrap не используется.
+`python:3.12-slim` + зависимости из `requirements.txt` + пакет `qpinn` +
+ядро Jupyter `qpinn`.
 
 ### Запуск ноутбуков
 Откройте http://localhost:8937 и выберите ядро «Python 3.12 (qpinn)»

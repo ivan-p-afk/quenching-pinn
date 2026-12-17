@@ -49,7 +49,5 @@ FEM — неявный Эйлер + Пикар, адаптивный шаг, э�
 <0.5 %. PINN — Adam (косинус) + L-BFGS, адаптивные веса (GradNorm); точность поля ~1 % (L2).
 
 ## 10. Политика хранения (≤1 ГБ)
-Датчики — Parquet (10 Гц); поля T(r,z,t)/фазы — Zarr v3 float32 + zstd (самодостаточные сетки);
-каталог — runs.parquet. СУБД временных рядов — PostgreSQL+TimescaleDB (docs/ts_storage_design.md,
-сервис `timescaledb` в docker-compose.yml; запись из генератора/обучения, аналитика — analytics.py).
-Общий объём данных ≤1 ГБ.
+Форматы данных и хранилище временных рядов (PostgreSQL + TimescaleDB) — см.
+`docs/ts_storage_design.md`. Общий объём данных ≤1 ГБ.

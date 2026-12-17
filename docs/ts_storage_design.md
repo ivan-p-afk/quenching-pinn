@@ -178,24 +178,7 @@ erDiagram
 (это многомерные сеточные данные). Хранятся в **Zarr v3** (float32, blosc/zstd), файл
 `fields/<run_id>.zarr`; связь с БД — через `run.field_path`. В БД — только ссылка и метаданные.
 
-## 9. Развёртывание TimescaleDB на Windows
-
-| Вариант | Плюсы | Минусы |
-|---|---|---|
-| **Docker** (`timescale/timescaledb-ha:pg16`) | Быстро, изолировано, одинаково везде | Нужен Docker Desktop |
-| **WSL2** (нативный PostgreSQL + TimescaleDB) | Ближе к «нативному» Linux, производительность | Ручная настройка apt/сервиса |
-| **Timescale Cloud** | Управляемый, бэкапы/HA «из коробки» | Платно, облако, сетевые задержки |
-
-**Выбор для разработки/демо — Docker** (одна команда, без конфликтов):
-
-```bash
-docker compose up -d timescaledb
-export QPINN_DB_DSN='postgresql://postgres:postgres@localhost:5432/postgres'
-```
-
-Для продакшена — Timescale Cloud или управляемый PostgreSQL с расширением TimescaleDB.
-
-## 10. Python-клиент и конвейер загрузки
+## 9. Python-клиент и конвейер загрузки
 
 - **Клиент:** `psycopg` (v3, `psycopg[binary]` в `requirements.txt`) + `pandas`.
 - **Запись (аддитивно поверх файлов)** — модуль `src/qpinn/registry/timescale.py`:
@@ -208,7 +191,7 @@ export QPINN_DB_DSN='postgresql://postgres:postgres@localhost:5432/postgres'
 - **Аналитика (чтение)** — `scripts/analytics.py` и `notebooks/09_storage_demo.ipynb`.
 - Загрузка — `COPY ... FROM STDIN` (psycopg3) для скорости.
 
-## 11. Примеры SQL
+## 10. Примеры SQL
 
 ```sql
 -- Кривая охлаждения прогона (центральный датчик)
@@ -236,17 +219,6 @@ SELECT time_bucket('5 seconds', ts) AS bucket, avg(value_c)
 FROM measurement WHERE run_id='oil_20_run00' AND sensor_id=0
 GROUP BY bucket ORDER BY bucket;
 ```
-
-## 12. Версионирование и резервное копирование
-
-- **Версии моделей:** таблица `model_version` (checkpoint, `metrics_json`, `trained_at`);
-  прогнозы ссылаются на `model_version_id` — воспроизводимость и сравнение версий.
-- **Версии данных:** `run.checksum` (sha256 полей) и `run.git_hash` — целостность и трассируемость.
-- **Бэкап логический:** `pg_dump -Fc "$QPINN_DB_DSN" -f backup.dump` → `pg_restore`.
-- **Бэкап физический / PITR:** непрерывная архивация WAL (`archive_mode=on`, `archive_command`)
-  + базовые бэкапы (`pg_basebackup`) → восстановление на момент времени.
-- **TimescaleDB:** `pg_dump`/`pg_restore` поддерживают hypertable и непрерывные агрегаты
-  (восстановление пересоздаёт политики); для больших объёмов — `timescaledb-backup`.
 
 ---
 
